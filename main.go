@@ -311,7 +311,7 @@ func main() {
 		for _, l := range liburBulan {
 			merah[l.Tanggal.Format(fTgl)] = true
 		}
-		dari, sampai := awal, akhir // yang ditandai di kalender kecil; tampilan bulan tidak perlu ditandai
+		dari, sampai := awal, akhir // yang disorot di kalender kecil: 1 tanggal, 1 baris, atau 1 bulan
 		jangkar := awal             // tanggal yang dibawa formulir dan tautan agar kembali ke tampilan ini
 		judul := strconv.Itoa(awal.Day()) + " – " + strconv.Itoa(akhir.AddDate(0, 0, -1).Day()) + " " + namaBulan[akhir.AddDate(0, 0, -1).Month()] + " " + strconv.Itoa(akhir.AddDate(0, 0, -1).Year())
 		var baris [][]hari
@@ -319,7 +319,7 @@ func main() {
 		case lHari:
 			judul = tanggal(d)
 		case lBulan:
-			dari, sampai, jangkar = d, d, pertama
+			dari, sampai, jangkar = pertama, pertama.AddDate(0, 1, 0), pertama
 			judul = namaBulanPanjang[d.Month()] + " " + strconv.Itoa(d.Year())
 			for i := range semua {
 				semua[i].Luar = semua[i].Tanggal.Month() != d.Month()

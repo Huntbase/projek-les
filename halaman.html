@@ -95,13 +95,14 @@
   .bulan-kecil td { padding: 0; }
   .bulan-kecil td a { display: grid; place-items: center; width: 34px; height: 34px; margin: auto; border-radius: 50%; font-variant-numeric: tabular-nums; }
   .bulan-kecil td a:hover { background: #2e2f33; }
-  .bulan-kecil tr.dipilih td { background: var(--utama-muda); }
-  .bulan-kecil tr.dipilih td:first-child { border-radius: 99px 0 0 99px; }
-  .bulan-kecil tr.dipilih td:last-child { border-radius: 0 99px 99px 0; }
+  /* sorotan yang sedang dilihat: 1 tanggal (Hari), 1 baris (Minggu), atau seluruh tanggal bulan itu (Bulan) */
+  .bulan-kecil td.pilih { background: var(--utama-muda); }
+  .bulan-kecil td.pilih:first-child, .bulan-kecil td:not(.pilih) + td.pilih { border-top-left-radius: 99px; border-bottom-left-radius: 99px; }
+  .bulan-kecil td.pilih:last-child, .bulan-kecil td.pilih:not(:has(+ td.pilih)) { border-top-right-radius: 99px; border-bottom-right-radius: 99px; }
+  .bulan-kecil td.pilih a:not(.kini):not(.merah) { color: var(--utama-teks); font-weight: 600; }
   .bulan-kecil a.luar { color: #6e6973; }
   .bulan-kecil a.merah { color: #ff7b6e; font-weight: 600; }
   .bulan-kecil a.kini { background: var(--utama); color: #fff; font-weight: 700; }
-  .bulan-kecil a.pilih:not(.kini) { box-shadow: inset 0 0 0 2px var(--utama); }
 
   /* tombol pilihan tampilan Hari / Minggu / Bulan */
   .pilih-lihat { display: inline-flex; border: 1.5px solid var(--garis); border-radius: 14px; overflow: hidden; background: var(--kartu); }
@@ -339,7 +340,7 @@
       <table>
         <thead><tr>{{range .UrutanHari}}<th scope="col" title="{{namaWD .}}">{{slice (namaWD .) 0 1}}</th>{{end}}</tr></thead>
         <tbody>
-          {{range .Bulan}}<tr{{if and (index . 0).Dipilih (index . 6).Dipilih}} class="dipilih"{{end}}>{{range .}}<td><a class="{{if .Luar}}luar {{end}}{{if .HariIni}}kini {{end}}{{if .Libur}}merah {{end}}{{if .Dipilih}}pilih{{end}}" href="/?minggu={{tgl .Tanggal}}" aria-label="{{tanggal .Tanggal}}">{{.Tanggal.Day}}</a></td>{{end}}</tr>
+          {{range .Bulan}}<tr>{{range .}}<td{{if .Dipilih}} class="pilih"{{end}}><a class="{{if .Luar}}luar {{end}}{{if .HariIni}}kini {{end}}{{if .Libur}}merah{{end}}" href="/?minggu={{tgl .Tanggal}}" aria-label="{{tanggal .Tanggal}}">{{.Tanggal.Day}}</a></td>{{end}}</tr>
           {{end}}
         </tbody>
       </table>
