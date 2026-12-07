@@ -15,9 +15,10 @@ Dipakai oleh admin saja, berjalan di komputer sendiri dan dibuka lewat browser.
   (10:00–11:00 lalu 11:00–12:00) tidak dianggap bentrok. Penulisan huruf besar/kecil tidak berpengaruh ("bu sari" = "Bu Sari").
 - Bila menambah sesi berulang dan satu minggu saja bentrok, **tidak ada** sesi yang disimpan (tidak tersimpan setengah).
 - **Hapus sesi** yang salah input.
-- **Tampilan mingguan**: tujuh kolom hari berisi kartu les, warna per kelas, hari ini ditandai.
-  Panel pindah jadwal ada di sebelah kanan.
-- **Tampilan HP** (layar sempit): deretan hari di atas, daftar les per hari, dan panel pindah jadwal muncul dari bawah layar.
+- **Tampilan menyesuaikan lebar layar** (warna per kelas, hari ini ditandai):
+  - HP (di bawah 760px): deretan hari di atas, daftar les per hari, panel pindah jadwal muncul dari bawah layar.
+  - Tablet/laptop (760–1599px): satu baris per hari dengan kartu berjajar; panel pindah jadwal muncul dari bawah.
+  - Layar lebar (1600px ke atas): tujuh kolom hari dan panel pindah jadwal di kanan.
 
 ## Database: SQLite
 

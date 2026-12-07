@@ -5,152 +5,203 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jadwal Les</title>
 <style>
-  :root { --latar: #fff8f1; --kolom: #fff3ea; --teks: #2a2230; --redup: #8a7f8e; --utama: #ff7a59; --utama-tua: #e8603f; --garis: #eee2ea; }
+  /* Susunan mengikuti lebar layar (dimulai dari HP):
+     < 760px    : daftar per hari, deretan hari di atas, panel pindah muncul dari bawah
+     760–1599px : satu baris per hari (label di kiri, kartu berjajar), formulir di bawah
+     ≥ 1600px   : tujuh kolom hari + panel di kanan */
+  :root {
+    --latar: #fff8f1; --kolom: #fff1e6; --kartu: #fff; --teks: #2a2230; --redup: #6f6473; --garis: #eadfe3;
+    --utama: #f0603c; --utama-tua: #d24a28; --utama-muda: #ffe3d8; --hijau: #15803d;
+    --bayang: 0 1px 2px rgb(80 40 20 / .06), 0 4px 12px rgb(80 40 20 / .06);
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--latar); color: var(--teks); font-size: 15px; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--latar); color: var(--teks);
+    font-size: 16px; line-height: 1.45; }
   a { color: inherit; text-decoration: none; }
+  h1, h2 { margin: 0; line-height: 1.2; }
+  :focus-visible { outline: 2.5px solid var(--utama); outline-offset: 2px; }
 
-  header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 22px 28px 8px; }
-  header small { display: block; color: var(--redup); }
-  header h1 { margin: 0; font-size: 1.6rem; }
-  .sp { flex: 1; }
-  .tombol { display: inline-flex; align-items: center; justify-content: center; padding: 9px 15px; border-radius: 14px; border: 1.5px solid transparent;
-    background: #fff; color: var(--teks); box-shadow: 0 2px 8px rgb(80 40 20 / .07); font: inherit; font-size: .92rem; cursor: pointer; }
-  .tombol:hover { background: #fff1ea; }
-  .tombol.utama { background: var(--utama); color: #fff; font-weight: 600; }
-  .tombol.utama:hover { background: var(--utama-tua); }
-  .tombol.garis { box-shadow: none; border-color: var(--garis); }
-  .tombol.bahaya { box-shadow: none; border-color: #f5c9c2; color: #b42318; }
-  .lebar { width: 100%; }
+  /* ---------- kepala ---------- */
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 18px 16px 10px; max-width: 1680px; margin: 0 auto; }
+  .judul { flex-basis: 100%; }
+  .judul h1 { font-size: 1.5rem; }
+  .judul p { margin: 2px 0 0; color: var(--redup); font-size: .9rem; }
+  .tombol { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border-radius: 14px;
+    border: 1.5px solid var(--garis); background: var(--kartu); color: var(--teks); font: inherit; font-size: .95rem; cursor: pointer;
+    transition: background-color .15s, border-color .15s; }
+  .tombol:hover { background: #fff4ee; border-color: #f3cdbf; }
+  .tombol.utama { background: var(--utama); border-color: var(--utama); color: #fff; font-weight: 600; }
+  .tombol.utama:hover { background: var(--utama-tua); border-color: var(--utama-tua); }
+  .tombol.bahaya { color: #b42318; border-color: #f2c4bd; }
+  .tombol.ikon { padding: 0; width: 44px; }
+  header .tambah { margin-left: auto; }
 
-  .tata { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; padding: 14px 28px 28px; align-items: start; }
-  .minggu { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
-  .hari { background: var(--kolom); border-radius: 20px; padding: 7px; min-height: 560px; }
-  .hari.kini { background: #ffe6dc; box-shadow: inset 0 0 0 2px var(--utama); }
-  .kp { display: flex; align-items: baseline; gap: 6px; padding: 4px 6px 10px; }
-  .kp span { color: var(--redup); font-size: .82rem; }
-  .kp b { font-size: 1.25rem; }
+  /* ---------- deretan hari (HP) ---------- */
+  .strip { display: flex; gap: 6px; padding: 6px 16px 10px; position: sticky; top: 0; z-index: 3; background: var(--latar); }
+  .strip a { flex: 1; min-width: 0; text-align: center; padding: 7px 0 6px; border-radius: 14px; background: var(--kartu);
+    font-size: .75rem; color: var(--redup); box-shadow: var(--bayang); }
+  .strip b { display: block; font-size: 1.05rem; color: var(--teks); }
+  .strip a.kini { background: var(--utama); color: #fff; } .strip a.kini b { color: #fff; }
+  .strip i { display: block; width: 6px; height: 6px; margin: 2px auto 0; border-radius: 9px; }
+  .strip i.ada { background: var(--utama); } .strip a.kini i.ada { background: #fff; }
+
+  /* ---------- isi ---------- */
+  .tata { display: grid; gap: 16px; padding: 0 16px 120px; max-width: 1680px; margin: 0 auto; }
+  .minggu { display: grid; gap: 10px; }
+  .hari { background: var(--kolom); border-radius: 18px; padding: 12px; scroll-margin-top: 84px; }
+  .hari.kini { background: var(--utama-muda); box-shadow: inset 0 0 0 2px var(--utama); }
+  .kp { display: flex; align-items: baseline; gap: 6px; margin-bottom: 8px; }
+  .kp span { color: var(--redup); font-size: .85rem; }
+  .kp b { font-size: 1.2rem; }
   .hari.kini .kp b { color: var(--utama-tua); }
-  .kosong { color: #c4b8c6; font-size: .82rem; text-align: center; margin-top: 24px; }
+  .isi { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+  .kosong { color: var(--redup); font-size: .88rem; }
 
-  .k { display: block; background: #fff; border-radius: 14px; padding: 8px 9px; margin-bottom: 8px; border-left: 4px solid;
-    box-shadow: 0 4px 14px rgb(80 40 20 / .07); overflow-wrap: break-word; hyphens: auto; }
-  .k:hover { box-shadow: 0 0 0 2px #ffc2b0, 0 4px 14px rgb(80 40 20 / .07); }
-  .k.dipilih { box-shadow: 0 0 0 2.5px var(--utama), 0 6px 18px rgb(255 122 89 / .25); }
-  .k .w { font-weight: 700; font-size: .9rem; }
-  .k .w small { color: var(--redup); font-weight: 400; }
-  .k b { display: block; margin: 2px 0; font-size: .9rem; }
-  .k .ket { color: var(--redup); font-size: .78rem; }
-  .tag { display: inline-block; margin-top: 5px; background: #fff0ec; color: #c2410c; border-radius: 99px; padding: 1px 8px; font-size: .72rem; }
-  .w0 { border-color: #6366f1; } .w1 { border-color: #16a34a; } .w2 { border-color: #ea8a0c; }
+  .k { display: block; background: var(--kartu); border-radius: 14px; padding: 10px 12px; border-left: 5px solid; box-shadow: var(--bayang);
+    transition: box-shadow .15s; }
+  .k:hover { box-shadow: 0 0 0 2px #f6c2b1, var(--bayang); }
+  .k.dipilih { box-shadow: 0 0 0 2.5px var(--utama), 0 6px 18px rgb(240 96 60 / .22); }
+  .k .w { font-weight: 700; font-size: .95rem; white-space: nowrap; }
+  .k .w small { color: var(--redup); font-weight: 400; font-size: .82rem; }
+  .k .w small::before { content: "· "; }
+  .k b { display: block; margin: 1px 0 2px; font-size: .95rem; line-height: 1.25; }
+  .k .ket { display: block; color: var(--redup); font-size: .82rem; line-height: 1.3; }
+  .tag { display: inline-block; margin-top: 6px; background: #fff0ea; color: #b4390f; border-radius: 99px; padding: 1px 9px;
+    font-size: .75rem; white-space: nowrap; }
+  .w0 { border-color: #6366f1; } .w1 { border-color: #16a34a; } .w2 { border-color: #e0820a; }
   .w3 { border-color: #db2777; } .w4 { border-color: #0891b2; } .w5 { border-color: #9333ea; }
 
-  aside { display: flex; flex-direction: column; gap: 14px; }
-  .kartu { background: #fff; border-radius: 24px; padding: 20px; box-shadow: 0 10px 30px rgb(80 40 20 / .08); }
-  .kartu h2 { margin: 0 0 12px; font-size: 1.1rem; }
-  .kartu p { margin: 0 0 14px; color: var(--redup); font-size: .9rem; line-height: 1.5; }
-  .pesan { background: #fff0ec; border: 1.5px solid #ffc7b8; color: #c2410c; border-radius: 16px; padding: 12px 14px; font-size: .88rem; white-space: pre-line; }
-  .ok { background: #effaf3; border: 1.5px solid #c9ecd6; color: #15803d; border-radius: 16px; padding: 12px 14px; font-size: .9rem; }
-  .petunjuk { color: var(--redup); font-size: .9rem; }
+  /* ---------- samping: formulir dan panel ---------- */
+  aside { display: grid; gap: 14px; align-content: start; }
+  .kartu { background: var(--kartu); border-radius: 20px; padding: 18px; box-shadow: var(--bayang); }
+  .kartu h2 { font-size: 1.1rem; margin-bottom: 12px; }
+  .kartu p { margin: 0 0 14px; color: var(--redup); font-size: .9rem; }
+  .pesan { background: #fff0ea; border: 1.5px solid #f8c2b0; color: #a3330c; border-radius: 16px; padding: 12px 14px; font-size: .9rem; white-space: pre-line; }
+  .ok { background: #effaf3; border: 1.5px solid #bfe6cc; color: var(--hijau); border-radius: 16px; padding: 12px 14px; font-size: .92rem; }
 
   form { display: grid; gap: 10px; }
   .dua { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  label { display: grid; gap: 3px; font-size: .78rem; color: var(--redup); }
-  input, select { font: inherit; font-size: .95rem; color: var(--teks); padding: 8px 11px; border: 1.5px solid var(--garis); border-radius: 13px; background: #fff; width: 100%; }
-  input:focus, select:focus { outline: 2px solid var(--utama); outline-offset: -1px; }
-  .cari { grid-template-columns: 1fr auto; align-items: end; margin-bottom: 12px; }
-  .lbl { font-size: .8rem; color: var(--redup); }
-  .slot { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; max-height: 236px; overflow-y: auto; padding: 2px; }
+  label { display: grid; gap: 4px; font-size: .82rem; color: var(--redup); }
+  input, select { font: inherit; font-size: 1rem; color: var(--teks); min-height: 44px; padding: 8px 11px; border: 1.5px solid var(--garis);
+    border-radius: 12px; background: #fff; width: 100%; }
+  input:focus, select:focus { outline: 2px solid var(--utama); outline-offset: -1px; border-color: transparent; }
+  .cari { grid-template-columns: 1fr auto; align-items: end; margin-bottom: 14px; }
+  .lbl { font-size: .85rem; color: var(--redup); }
+  .slot { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; max-height: 248px; overflow-y: auto; padding: 3px; }
   .slot label { display: block; position: relative; }
-  .slot input { position: absolute; opacity: 0; width: 1px; }
-  .slot span { display: block; text-align: center; padding: 7px 0; border-radius: 11px; font-size: .86rem; cursor: pointer;
-    border: 1.5px solid #c9ecd6; background: #effaf3; color: #15803d; }
+  .slot input { position: absolute; opacity: 0; width: 1px; min-height: 0; }
+  .slot span { display: grid; place-items: center; min-height: 44px; border-radius: 12px; font-size: .92rem; cursor: pointer;
+    border: 1.5px solid #c6e9d3; background: #f0faf4; color: var(--hijau); transition: background-color .15s; }
+  .slot span:hover { background: #dff4e7; }
   .slot input:checked + span { background: #16a34a; border-color: #16a34a; color: #fff; font-weight: 600; }
-  .slot input:focus-visible + span { outline: 2px solid var(--teks); }
-  .slot input:disabled + span { border-color: #f3d2cb; background: #fbf3f1; color: #c9a49b; text-decoration: line-through; cursor: not-allowed; }
-  .daftar { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 7px; font-size: .9rem; }
-  .daftar li { border-left: 5px solid; padding-left: 9px; }
-  .daftar span { color: var(--redup); }
-  .strip { display: none; }
+  .slot input:focus-visible + span { outline: 2.5px solid var(--teks); outline-offset: 1px; }
+  .slot input:disabled + span { border-color: #eedcd6; background: #faf4f2; color: #a8918a; text-decoration: line-through; cursor: not-allowed; }
+  .lebar { width: 100%; }
 
-  /* HP: satu kolom, deretan hari di atas, panel pindah jadwal muncul dari bawah */
-  @media (max-width: 860px) {
-    header { padding: 18px 16px 6px; gap: 8px; }
-    header > div:first-child { flex-basis: 100%; }
-    header .sp { display: none; }
-    header .tombol { padding: 8px 12px; }
-    .tata { grid-template-columns: 1fr; padding: 8px 16px 24px; }
-    .strip { display: flex; gap: 5px; padding: 6px 16px; position: sticky; top: 0; background: var(--latar); z-index: 2; }
-    .strip a { flex: 1; min-width: 0; text-align: center; padding: 8px 0; border-radius: 15px; background: #fff; font-size: .72rem; color: var(--redup);
-      box-shadow: 0 2px 8px rgb(80 40 20 / .06); }
-    .strip b { display: block; font-size: 1rem; color: var(--teks); }
-    .strip a.kini { background: var(--utama); color: #fff; } .strip a.kini b { color: #fff; }
-    .strip i { display: block; width: 5px; height: 5px; margin: 3px auto 0; border-radius: 9px; }
-    .strip i.ada { background: var(--utama); } .strip a.kini i.ada { background: #fff; }
-    .minggu { grid-template-columns: 1fr; }
-    .hari { min-height: 0; scroll-margin-top: 80px; }
-    .kosong { margin: 0 0 6px; text-align: left; padding-left: 6px; }
-    .k { display: grid; grid-template-columns: 62px 1fr; column-gap: 10px; }
-    .k .w { grid-row: span 3; }
-    .k .w small { display: block; }
-    .panel { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; max-height: 85vh; overflow-y: auto;
-      border-radius: 26px 26px 0 0; box-shadow: 0 -10px 30px rgb(0 0 0 / .15); }
-    .panel::before { content: ""; display: block; width: 42px; height: 5px; background: #e3dbe5; border-radius: 9px; margin: -6px auto 12px; }
+  .daftar { list-style: none; padding: 0; margin: 0 0 6px; display: grid; gap: 8px; font-size: .92rem; }
+  .daftar li { border-left-width: 5px; border-left-style: solid; padding-left: 10px; line-height: 1.3; }
+  .daftar span { display: block; color: var(--redup); font-size: .84rem; }
+  details summary { cursor: pointer; color: var(--utama-tua); font-weight: 600; font-size: .92rem; min-height: 44px; display: flex; align-items: center; }
+  details[open] summary { margin-bottom: 6px; }
+
+  /* Panel pindah jadwal: di layar kecil/sedang muncul dari bawah, menutupi sebagian daftar */
+  .panel { position: fixed; z-index: 5; left: 50%; bottom: 0; transform: translateX(-50%); width: min(100%, 560px);
+    max-height: 88vh; overflow-y: auto; border-radius: 24px 24px 0 0; box-shadow: 0 0 0 100vmax rgb(40 20 10 / .28); }
+  .panel::before { content: ""; display: block; width: 42px; height: 5px; background: #e3d6da; border-radius: 9px; margin: -6px auto 12px; }
+  .panel .rinci { margin: 0 0 14px; color: var(--redup); font-size: .92rem; }
+  .panel .rinci b { color: var(--teks); }
+
+  /* ---------- 760px ke atas: satu baris per hari ---------- */
+  @media (min-width: 760px) {
+    header { padding: 22px 28px 14px; }
+    .judul { flex-basis: auto; margin-right: auto; }
+    header .tambah { margin-left: 0; }
+    .strip { display: none; }
+    .tata { padding: 0 28px 120px; }
+    .hari { display: grid; grid-template-columns: 70px 1fr; align-items: start; padding: 12px 14px; }
+    .kp { flex-direction: column; gap: 0; margin: 2px 0 0; }
+    .kosong { padding-top: 6px; }
+    aside { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
   }
+
+  /* ---------- 1600px ke atas: tujuh kolom + panel di kanan ---------- */
+  @media (min-width: 1600px) {
+    .tata { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; padding-bottom: 32px; }
+    .minggu { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+    .hari { display: block; min-height: 460px; padding: 10px 8px; }
+    .kp { flex-direction: row; gap: 6px; margin: 0 4px 10px; }
+    .isi { grid-template-columns: minmax(0, 1fr); }
+    .kosong { padding: 0 4px; font-size: .84rem; }
+    .k { padding: 9px 10px; }
+    .k .w { white-space: normal; }
+    .k .w small { display: block; }
+    .k .w small::before { content: none; }
+    aside { grid-template-columns: 1fr; position: sticky; top: 16px; }
+    .panel { position: static; transform: none; width: auto; max-height: none; border-radius: 20px; box-shadow: var(--bayang), 0 0 0 2px var(--utama); }
+    .panel::before { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 {{$awal := .Awal}}{{$pilih := .Pilih}}
 <header>
-  <div><small>{{.Awal.Day}} – {{.Akhir.Day}} {{bulan .Akhir}} · {{.Jumlah}} les</small><h1>Jadwal Les</h1></div>
-  <div class="sp"></div>
-  <a class="tombol" href="/?minggu={{tgl .Lalu}}" aria-label="Minggu sebelumnya">&larr;</a>
+  <div class="judul">
+    <h1>Jadwal Les</h1>
+    <p>{{.Awal.Day}} – {{.Akhir.Day}} {{bulan .Akhir}} · {{.Jumlah}} les · klik kartu untuk pindah jadwal</p>
+  </div>
+  <a class="tombol ikon" href="/?minggu={{tgl .Lalu}}" aria-label="Minggu sebelumnya">&larr;</a>
   <a class="tombol" href="/">Minggu ini</a>
-  <a class="tombol" href="/?minggu={{tgl .Depan}}" aria-label="Minggu berikutnya">&rarr;</a>
-  <a class="tombol utama" href="#tambah">+ Sesi baru</a>
+  <a class="tombol ikon" href="/?minggu={{tgl .Depan}}" aria-label="Minggu berikutnya">&rarr;</a>
+  <a class="tombol utama tambah" href="#tambah">+ Sesi baru</a>
 </header>
 
-<nav class="strip" aria-label="Pilih hari">
+<nav class="strip" aria-label="Loncat ke hari">
   {{range .Hari}}<a class="{{if .HariIni}}kini{{end}}" href="#h-{{tgl .Tanggal}}">{{singkat .Tanggal}}<b>{{.Tanggal.Day}}</b><i class="{{if .Sesi}}ada{{end}}"></i></a>{{end}}
 </nav>
 
 <div class="tata">
   <main class="minggu">
     {{range .Hari}}
-    <section class="hari{{if .HariIni}} kini{{end}}" id="h-{{tgl .Tanggal}}">
+    <section class="hari{{if .HariIni}} kini{{end}}" id="h-{{tgl .Tanggal}}" aria-label="{{tanggal .Tanggal}}">
       <div class="kp"><span>{{singkat .Tanggal}}</span><b>{{.Tanggal.Day}}</b></div>
-      {{range .Sesi}}
-      <a class="k w{{warna .Kelas}}{{if $pilih}}{{if eq $pilih.ID .ID}} dipilih{{end}}{{end}}" href="/?minggu={{tgl $awal}}&amp;sesi={{.ID}}#panel">
-        <div class="w">{{jam .Mulai}} <small>· {{menit .}} mnt</small></div>
-        <b>{{.Kelas.Nama}}</b>
-        <span class="ket">{{.Kelas.Tutor}} · {{.Kelas.Ruang}}</span>
-        {{if .Asal}}<span><span class="tag">↻ dipindah dari {{asal .Asal}}</span></span>{{end}}
-      </a>
-      {{else}}<div class="kosong">Tidak ada les</div>{{end}}
+      <div class="isi">
+        {{range .Sesi}}
+        <a class="k w{{warna .Kelas}}{{if $pilih}}{{if eq $pilih.ID .ID}} dipilih{{end}}{{end}}" href="/?minggu={{tgl $awal}}&amp;sesi={{.ID}}#panel">
+          <div class="w">{{jam .Mulai}}–{{jam .Selesai}} <small>{{menit .}} mnt</small></div>
+          <b>{{.Kelas.Nama}}</b>
+          <span class="ket">{{.Kelas.Tutor}} · {{.Kelas.Ruang}}</span>
+          {{if .Asal}}<span class="tag">↻ dipindah</span>{{end}}
+        </a>
+        {{else}}<div class="kosong">Tidak ada les</div>{{end}}
+      </div>
     </section>
     {{end}}
   </main>
 
   <aside>
-    {{if .Pesan}}<div class="pesan" role="alert">{{.Pesan}}</div>{{end}}
+    {{if and .Pesan (not .Pilih)}}<div class="pesan" role="alert">{{.Pesan}}</div>{{end}}
     {{if .OK}}<div class="ok" role="status">Tersimpan.</div>{{end}}
 
     {{with .Pilih}}
-    <section class="kartu panel" id="panel">
-      <h2>Pindah jadwal</h2>
-      <p>{{.Kelas.Nama}} · {{.Kelas.Tutor}} · {{.Kelas.Ruang}}<br>{{tanggal .Mulai}}, {{jam .Mulai}}–{{jam .Selesai}}
+    <section class="kartu panel" id="panel" aria-labelledby="judul-panel">
+      <h2 id="judul-panel">Pindah jadwal</h2>
+      {{if $.Pesan}}<div class="pesan" role="alert" style="margin: 10px 0">{{$.Pesan}}</div>{{end}}
+      <p class="rinci"><b>{{.Kelas.Nama}}</b> · {{.Kelas.Tutor}} · {{.Kelas.Ruang}}<br>
+        Sekarang: {{tanggal .Mulai}}, {{jam .Mulai}}–{{jam .Selesai}}
         {{if .Asal}}<br>Jadwal awal: {{asal .Asal}}{{end}}</p>
       <form class="cari" method="get" action="/">
         <input type="hidden" name="minggu" value="{{tgl $awal}}">
         <input type="hidden" name="sesi" value="{{.ID}}">
         <label>Tanggal baru <input type="date" name="tgl" value="{{tgl $.Tujuan}}" onchange="this.form.submit()" required></label>
-        <button class="tombol garis">Lihat jam</button>
+        <button class="tombol">Lihat jam</button>
       </form>
       <form method="post" action="/pindah">
         <input type="hidden" name="id" value="{{.ID}}">
         <input type="hidden" name="minggu" value="{{tgl $awal}}">
         <input type="hidden" name="tanggal" value="{{tgl $.Tujuan}}">
-        <div class="lbl">Jam mulai pada {{tanggal $.Tujuan}} ({{menit .}} menit). Hijau = tutor dan ruang kosong.</div>
+        <div class="lbl">Pilih jam mulai pada {{tanggal $.Tujuan}} ({{menit .}} menit). Jam yang dicoret bentrok dengan tutor atau ruang.</div>
         <div class="slot" role="radiogroup" aria-label="Jam mulai baru">
           {{range $.Slot}}<label><input type="radio" name="jam" value="{{jam .Mulai}}" required{{if .Bentrok}} disabled{{end}}><span>{{jam .Mulai}}</span></label>{{end}}
         </div>
@@ -160,13 +211,11 @@
         <input type="hidden" name="id" value="{{.ID}}">
         <input type="hidden" name="minggu" value="{{tgl $awal}}">
         <div class="dua">
-          <a class="tombol garis" href="/?minggu={{tgl $awal}}">Tutup</a>
+          <a class="tombol" href="/?minggu={{tgl $awal}}">Tutup</a>
           <button class="tombol bahaya">Hapus sesi</button>
         </div>
       </form>
     </section>
-    {{else}}
-    <div class="petunjuk">Klik kartu les untuk memindah jadwalnya.</div>
     {{end}}
 
     <section class="kartu" id="tambah">
@@ -187,25 +236,28 @@
         </div>
         <button class="tombol utama">Tambah sesi</button>
       </form>
-      {{else}}<p>Buat kelas dulu di bawah.</p>{{end}}
+      {{else}}<p>Buat kelas dulu di kartu Kelas.</p>{{end}}
     </section>
 
     <section class="kartu">
       <h2>Kelas</h2>
       {{if .Kelas}}
       <ul class="daftar">
-        {{range .Kelas}}<li class="w{{warna .}}"><b>{{.Nama}}</b> <span>· {{.Tutor}} · {{.Ruang}}</span></li>{{end}}
+        {{range .Kelas}}<li class="w{{warna .}}"><b>{{.Nama}}</b><span>{{.Tutor}} · {{.Ruang}}</span></li>{{end}}
       </ul>
       {{end}}
-      <form method="post" action="/kelas">
-        <input type="hidden" name="minggu" value="{{tgl .Awal}}">
-        <label>Nama kelas <input name="nama" placeholder="Matematika SMP A" required></label>
-        <div class="dua">
-          <label>Tutor <input name="tutor" placeholder="Bu Sari" required></label>
-          <label>Ruang <input name="ruang" placeholder="Ruang 1" required></label>
-        </div>
-        <button class="tombol garis">Simpan kelas</button>
-      </form>
+      <details{{if not .Kelas}} open{{end}}>
+        <summary>+ Tambah kelas</summary>
+        <form method="post" action="/kelas">
+          <input type="hidden" name="minggu" value="{{tgl .Awal}}">
+          <label>Nama kelas <input name="nama" placeholder="Matematika SMP A" required></label>
+          <div class="dua">
+            <label>Tutor <input name="tutor" placeholder="Bu Sari" required></label>
+            <label>Ruang <input name="ruang" placeholder="Ruang 1" required></label>
+          </div>
+          <button class="tombol">Simpan kelas</button>
+        </form>
+      </details>
     </section>
   </aside>
 </div>
