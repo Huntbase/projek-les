@@ -31,8 +31,9 @@ Dipakai oleh admin saja, berjalan di komputer sendiri dan dibuka lewat browser.
   - Laptop/komputer (900px ke atas): **grid jam seperti kalender**: tujuh kolom hari, baris per jam (07:00–21:00,
     melebar bila ada les di luar jam itu), kartu les setinggi durasinya, les yang jamnya bertumpuk ditaruh berdampingan,
     garis merah penanda jam sekarang, dan hari libur di baris atas. Panel pindah jadwal muncul di tengah layar.
-  - Layar lebar (1200px ke atas): **kalender bulan kecil** dan formulir di samping kiri; klik tanggal mana pun untuk
-    loncat ke minggunya (tanggal merah berwarna merah).
+  - Layar 1000px ke atas: **sidebar kiri** berisi kalender bulan kecil dan semua formulir. Sidebar tetap terlihat saat
+    kalender digulir dan bisa digulir sendiri. Klik tanggal mana pun di kalender kecil untuk loncat ke minggunya
+    (tanggal merah berwarna merah).
 
 ## Database: SQLite
 
