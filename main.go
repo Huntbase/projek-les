@@ -21,78 +21,46 @@ func tanggal(t time.Time) string {
 	return namaHari[t.Weekday()] + ", " + strconv.Itoa(t.Day()) + " " + namaBulan[t.Month()] + " " + strconv.Itoa(t.Year())
 }
 
+func singkat(t time.Time) string { return namaHari[t.Weekday()][:3] }
+
 var tmpl = template.Must(template.New("halaman").Funcs(template.FuncMap{
 	"tanggal": tanggal,
+	"singkat": singkat,
 	"jam":     func(t time.Time) string { return t.Format("15:04") },
 	"tgl":     func(t time.Time) string { return t.Format("2006-01-02") },
-	"mod6":    func(id int64) int64 { return id % 6 }, // warna kelas, sama dengan blok.Warna
-	"singkat": func(t time.Time) string { return namaHari[t.Weekday()][:3] },
 	"bulan":   func(t time.Time) string { return namaBulan[t.Month()] + " " + strconv.Itoa(t.Year()) },
+	"warna":   func(k Kelas) int64 { return k.ID % 6 },
+	"menit":   func(s Sesi) int { return int(s.Selesai.Sub(s.Mulai).Minutes()) },
+	// asal: "2026-12-09 15:30" → "Rab 9 Des 15:30"
+	"asal": func(s string) string {
+		t, err := time.ParseInLocation(formatWaktu, s, time.Local)
+		if err != nil {
+			return s
+		}
+		return singkat(t) + " " + strconv.Itoa(t.Day()) + " " + namaBulan[t.Month()] + " " + t.Format("15:04")
+	},
 }).Parse(halamanHTML))
-
-type blok struct {
-	Sesi
-	Atas, Tinggi int     // posisi dalam piksel dari jam awal kalender; 1 menit = 1 piksel
-	Kiri, Lebar  float64 // persen lebar kolom, agar sesi yang jamnya bersamaan tampil berdampingan
-	Warna        int64
-}
 
 type hari struct {
 	Tanggal time.Time
 	HariIni bool
-	Blok    []blok
+	Sesi    []Sesi
 }
 
-// susunMinggu menaruh sesi ke kolom hari. Rentang jam minimal 07:00–21:00, melebar bila ada sesi di luarnya.
-func susunMinggu(awal time.Time, sesi []Sesi, kini time.Time) (minggu []hari, jamAwal, jamAkhir int) {
-	jamAwal, jamAkhir = 7, 21
-	for _, s := range sesi {
-		jamAwal = min(jamAwal, s.Mulai.Hour())
-		akhir := s.Selesai.Hour()
-		if s.Selesai.Minute() > 0 {
-			akhir++
-		}
-		if s.Selesai.Day() != s.Mulai.Day() {
-			akhir = 24 // lewat tengah malam: dipotong di akhir hari
-		}
-		jamAkhir = max(jamAkhir, akhir)
-	}
+// susunMinggu membagi sesi (sudah urut waktu) ke tujuh hari mulai dari awal.
+func susunMinggu(awal time.Time, sesi []Sesi, kini time.Time) []hari {
 	const fTgl = "2006-01-02"
-	minggu = make([]hari, 7)
+	minggu := make([]hari, 7)
 	for i := range minggu {
 		t := awal.AddDate(0, 0, i)
 		minggu[i] = hari{Tanggal: t, HariIni: t.Format(fTgl) == kini.Format(fTgl)}
-		var hs []Sesi
 		for _, s := range sesi {
 			if s.Mulai.Format(fTgl) == t.Format(fTgl) {
-				hs = append(hs, s)
+				minggu[i].Sesi = append(minggu[i].Sesi, s)
 			}
-		}
-		// Bagi ke lajur: sesi masuk lajur pertama yang sudah kosong saat ia mulai.
-		// shortcut: semua sesi di hari itu selebar 1/(lajur terbanyak), walau tidak semuanya bertumpuk; cukup untuk beberapa kelas per hari.
-		var ujung []time.Time
-		lajur := make([]int, len(hs))
-		for j, s := range hs {
-			l := 0
-			for l < len(ujung) && ujung[l].After(s.Mulai) {
-				l++
-			}
-			if l == len(ujung) {
-				ujung = append(ujung, s.Selesai)
-			} else {
-				ujung[l] = s.Selesai
-			}
-			lajur[j] = l
-		}
-		for j, s := range hs {
-			atas := (s.Mulai.Hour()-jamAwal)*60 + s.Mulai.Minute()
-			tinggi := min(int(s.Selesai.Sub(s.Mulai).Minutes()), (jamAkhir-jamAwal)*60-atas)
-			n := float64(len(ujung))
-			minggu[i].Blok = append(minggu[i].Blok, blok{Sesi: s, Atas: atas, Tinggi: tinggi,
-				Kiri: float64(lajur[j]) / n * 100, Lebar: 100 / n, Warna: s.Kelas.ID % 6})
 		}
 	}
-	return minggu, jamAwal, jamAkhir
+	return minggu
 }
 
 // senin mengembalikan Senin 00:00 dari minggu yang berisi t.
@@ -119,7 +87,9 @@ func main() {
 	kembali := func(w http.ResponseWriter, r *http.Request, minggu time.Time, err error) {
 		q := url.Values{"minggu": {senin(minggu).Format("2006-01-02")}}
 		if err != nil && r.URL.Path == "/pindah" {
-			q.Set("sesi", r.FormValue("id")) // panel pindah tetap terbuka agar pesan bentrok terlihat di sesinya
+			// panel pindah tetap terbuka di tanggal yang dicoba, agar pesan bentrok dan jam kosongnya terlihat
+			q.Set("sesi", r.FormValue("id"))
+			q.Set("tgl", r.FormValue("tanggal"))
 		}
 		if err != nil {
 			q.Set("pesan", err.Error())
@@ -132,17 +102,17 @@ func main() {
 		n, _ := strconv.ParseInt(r.FormValue(nama), 10, 64)
 		return n
 	}
-	mingguForm := func(r *http.Request) time.Time {
-		t, err := time.ParseInLocation("2006-01-02", r.FormValue("minggu"), time.Local)
+	tglForm := func(r *http.Request, nama string, bawaan time.Time) time.Time {
+		t, err := time.ParseInLocation("2006-01-02", r.FormValue(nama), time.Local)
 		if err != nil {
-			return time.Now()
+			return bawaan
 		}
 		return t
 	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		awal := senin(mingguForm(r))
+		awal := senin(tglForm(r, "minggu", time.Now()))
 		sesi, err := db.SesiAntara(awal, awal.AddDate(0, 0, 7))
 		if err != nil {
 			http.Error(w, err.Error(), 500)
@@ -153,33 +123,34 @@ func main() {
 			http.Error(w, err.Error(), 500)
 			return
 		}
-		minggu, jamAwal, jamAkhir := susunMinggu(awal, sesi, time.Now())
-		var jam []int
-		for j := jamAwal; j < jamAkhir; j++ {
-			jam = append(jam, j)
+		data := map[string]any{
+			"Awal": awal, "Akhir": awal.AddDate(0, 0, 6), "Lalu": awal.AddDate(0, 0, -7), "Depan": awal.AddDate(0, 0, 7),
+			"Hari": susunMinggu(awal, sesi, time.Now()), "Jumlah": len(sesi),
+			"Kelas": kelas, "Pesan": r.FormValue("pesan"), "OK": r.FormValue("ok") != "",
 		}
-		var pilih *Sesi
 		for i := range sesi {
 			if strconv.FormatInt(sesi[i].ID, 10) == r.FormValue("sesi") {
-				pilih = &sesi[i]
+				p := &sesi[i]
+				tujuan := tglForm(r, "tgl", p.Mulai)
+				slot, err := db.JamKosong(p.ID, tujuan)
+				if err != nil {
+					http.Error(w, err.Error(), 500)
+					return
+				}
+				data["Pilih"], data["Tujuan"], data["Slot"] = p, tujuan, slot
 			}
 		}
-		err = tmpl.Execute(w, map[string]any{
-			"Awal": awal, "Akhir": awal.AddDate(0, 0, 6), "Lalu": awal.AddDate(0, 0, -7), "Depan": awal.AddDate(0, 0, 7),
-			"Hari": minggu, "Jam": jam, "Tinggi": len(jam) * 60, "Jumlah": len(sesi), "Pilih": pilih,
-			"Kelas": kelas, "Pesan": r.FormValue("pesan"), "OK": r.FormValue("ok") != "",
-		})
-		if err != nil {
+		if err := tmpl.Execute(w, data); err != nil {
 			log.Print(err)
 		}
 	})
 	mux.HandleFunc("POST /kelas", func(w http.ResponseWriter, r *http.Request) {
-		kembali(w, r, mingguForm(r), db.TambahKelas(r.FormValue("nama"), r.FormValue("tutor"), r.FormValue("ruang")))
+		kembali(w, r, tglForm(r, "minggu", time.Now()), db.TambahKelas(r.FormValue("nama"), r.FormValue("tutor"), r.FormValue("ruang")))
 	})
 	mux.HandleFunc("POST /sesi", func(w http.ResponseWriter, r *http.Request) {
 		mulai, err := waktuForm(r)
 		if err != nil {
-			kembali(w, r, mingguForm(r), err)
+			kembali(w, r, tglForm(r, "minggu", time.Now()), err)
 			return
 		}
 		menit, _ := strconv.Atoi(r.FormValue("durasi"))
@@ -188,19 +159,17 @@ func main() {
 	})
 	mux.HandleFunc("POST /pindah", func(w http.ResponseWriter, r *http.Request) {
 		mulai, err := waktuForm(r)
-		if err != nil {
-			kembali(w, r, mingguForm(r), err)
-			return
+		if err == nil {
+			err = db.PindahSesi(idForm(r, "id"), mulai)
 		}
-		err = db.PindahSesi(idForm(r, "id"), mulai)
 		if err != nil {
-			kembali(w, r, mingguForm(r), err)
+			kembali(w, r, tglForm(r, "minggu", time.Now()), err)
 			return
 		}
 		kembali(w, r, mulai, nil)
 	})
 	mux.HandleFunc("POST /hapus", func(w http.ResponseWriter, r *http.Request) {
-		kembali(w, r, mingguForm(r), db.HapusSesi(idForm(r, "id")))
+		kembali(w, r, tglForm(r, "minggu", time.Now()), db.HapusSesi(idForm(r, "id")))
 	})
 
 	log.Printf("Aplikasi jadwal les berjalan di http://%s (tekan Ctrl+C untuk berhenti)", *alamat)

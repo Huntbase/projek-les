@@ -134,22 +134,11 @@ func (db *DB) PindahSesi(id int64, mulaiBaru time.Time) error {
 		return err
 	}
 	defer tx.Rollback()
-	var kelasID int64
-	var mulai, selesai string
-	err = tx.QueryRow(`SELECT kelas_id, mulai, selesai FROM sesi WHERE id = ?`, id).Scan(&kelasID, &mulai, &selesai)
-	if err == sql.ErrNoRows {
-		return errors.New("sesi tidak ditemukan")
-	}
+	k, mulai, durasi, err := ambilSesi(tx, id)
 	if err != nil {
 		return err
 	}
-	k, err := ambilKelas(tx, kelasID)
-	if err != nil {
-		return err
-	}
-	m0, _ := time.ParseInLocation(formatWaktu, mulai, time.Local)
-	s0, _ := time.ParseInLocation(formatWaktu, selesai, time.Local)
-	selesaiBaru := mulaiBaru.Add(s0.Sub(m0))
+	selesaiBaru := mulaiBaru.Add(durasi)
 	b, err := cekBentrok(tx, k, mulaiBaru, selesaiBaru, id)
 	if err != nil {
 		return err
@@ -157,11 +146,60 @@ func (db *DB) PindahSesi(id int64, mulaiBaru time.Time) error {
 	if len(b) > 0 {
 		return b
 	}
-	if _, err := tx.Exec(`UPDATE sesi SET mulai = ?, selesai = ?, asal = CASE WHEN asal = '' THEN ? ELSE asal END WHERE id = ?`,
-		mulaiBaru.Format(formatWaktu), selesaiBaru.Format(formatWaktu), mulai, id); err != nil {
+	if _, err := tx.Exec(`UPDATE sesi SET mulai = ?, selesai = ?, asal = CASE
+		WHEN ?3 = coalesce(nullif(asal, ''), ?4) THEN ''  -- kembali ke (atau tetap di) jadwal awal: tidak dianggap dipindah
+		WHEN asal = '' THEN ?4 ELSE asal END WHERE id = ?5`,
+		mulaiBaru.Format(formatWaktu), selesaiBaru.Format(formatWaktu), mulaiBaru.Format(formatWaktu), mulai, id); err != nil {
 		return err
 	}
 	return tx.Commit()
+}
+
+type Slot struct {
+	Mulai   time.Time
+	Bentrok bool
+}
+
+// JamKosong mendaftar pilihan jam mulai tiap 30 menit (07:00 sampai sesi selesai paling lambat 21:00)
+// pada tanggal itu untuk memindah sesi id, dan menandai yang bentrok dengan tutor atau ruangnya.
+func (db *DB) JamKosong(id int64, tanggal time.Time) ([]Slot, error) {
+	tx, err := db.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	k, _, durasi, err := ambilSesi(tx, id)
+	if err != nil {
+		return nil, err
+	}
+	pagi := time.Date(tanggal.Year(), tanggal.Month(), tanggal.Day(), 7, 0, 0, 0, time.Local)
+	batas := pagi.Add(14 * time.Hour)
+	var out []Slot
+	for m := pagi; !m.Add(durasi).After(batas); m = m.Add(30 * time.Minute) {
+		b, err := cekBentrok(tx, k, m, m.Add(durasi), id)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, Slot{Mulai: m, Bentrok: len(b) > 0})
+	}
+	return out, nil
+}
+
+// ambilSesi mengembalikan kelas, waktu mulai (teks seperti di database), dan durasi sesi.
+func ambilSesi(tx *sql.Tx, id int64) (Kelas, string, time.Duration, error) {
+	var kelasID int64
+	var mulai, selesai string
+	err := tx.QueryRow(`SELECT kelas_id, mulai, selesai FROM sesi WHERE id = ?`, id).Scan(&kelasID, &mulai, &selesai)
+	if err == sql.ErrNoRows {
+		return Kelas{}, "", 0, errors.New("sesi tidak ditemukan")
+	}
+	if err != nil {
+		return Kelas{}, "", 0, err
+	}
+	k, err := ambilKelas(tx, kelasID)
+	m0, _ := time.ParseInLocation(formatWaktu, mulai, time.Local)
+	s0, _ := time.ParseInLocation(formatWaktu, selesai, time.Local)
+	return k, mulai, s0.Sub(m0), err
 }
 
 func (db *DB) HapusSesi(id int64) error {

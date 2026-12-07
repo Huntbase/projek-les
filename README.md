@@ -7,15 +7,17 @@ Dipakai oleh admin saja, berjalan di komputer sendiri dan dibuka lewat browser.
 
 - **Kelas**: nama kelas, tutor, ruang (contoh: "Matematika SMP A", "Bu Sari", "Ruang 1").
 - **Sesi les**: tanggal, jam mulai, durasi; bisa langsung diulang tiap minggu (misal 12 kali = satu semester).
-- **Pindah jadwal**: pilih tanggal dan jam baru, durasi tetap sama. Jadwal awal tetap dicatat ("Dipindah dari jadwal awal …").
+- **Pindah jadwal**: klik kartu les, pilih tanggal baru, lalu pilih jam dari daftar **jam kosong** (tiap 30 menit,
+  07:00 sampai les selesai paling lambat 21:00). Jam yang bentrok dengan tutor atau ruang dicoret dan tidak bisa dipilih.
+  Durasi tetap sama. Jadwal awal tetap dicatat ("↻ dipindah dari …"); bila dikembalikan ke jadwal awal, tanda itu hilang.
 - **Cek bentrok** otomatis saat menambah atau memindah sesi: ditolak bila **tutor yang sama** atau **ruang yang sama**
   sudah dipakai di jam itu. Pesan menyebut kelas mana yang bentrok. Sesi yang hanya bersambung
   (10:00–11:00 lalu 11:00–12:00) tidak dianggap bentrok. Penulisan huruf besar/kecil tidak berpengaruh ("bu sari" = "Bu Sari").
 - Bila menambah sesi berulang dan satu minggu saja bentrok, **tidak ada** sesi yang disimpan (tidak tersimpan setengah).
 - **Hapus sesi** yang salah input.
-- **Kalender mingguan berkotak** (Senin–Minggu, jam 07:00–21:00, melebar otomatis bila ada sesi di luar jam itu).
-  Tiap kelas punya warna sendiri; sesi yang jamnya bersamaan (beda tutor dan ruang) tampil berdampingan.
-  Klik sebuah sesi untuk membuka panel pindah jadwal / hapus di sebelah kanan.
+- **Tampilan mingguan**: tujuh kolom hari berisi kartu les, warna per kelas, hari ini ditandai.
+  Panel pindah jadwal ada di sebelah kanan.
+- **Tampilan HP** (layar sempit): deretan hari di atas, daftar les per hari, dan panel pindah jadwal muncul dari bawah layar.
 
 ## Database: SQLite
 
@@ -60,7 +62,7 @@ go test -v ./...
 
 Uji ada di `jadwal_test.go` dan memeriksa: bentrok tutor, bentrok ruang, sesi bersambung boleh, sesi berulang
 "semua atau tidak sama sekali", pindah jadwal (ditolak bila bentrok dan data tidak berubah, durasi tetap,
-jadwal awal tercatat), isian tidak sah, perhitungan hari Senin, dan susunan kotak di kalender.
+jadwal awal tercatat), isian tidak sah, perhitungan hari Senin, pembagian sesi per hari, daftar jam kosong, dan kembali ke jadwal awal.
 
 ## Isi folder
 

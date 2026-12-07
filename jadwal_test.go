@@ -172,31 +172,78 @@ func TestSenin(t *testing.T) {
 }
 
 func TestSusunMinggu(t *testing.T) {
-	k1, k2 := Kelas{ID: 1}, Kelas{ID: 2}
 	sesi := []Sesi{
-		{ID: 1, Kelas: k1, Mulai: jamUji("2026-12-08 15:00"), Selesai: jamUji("2026-12-08 16:30")},
-		{ID: 2, Kelas: k2, Mulai: jamUji("2026-12-08 16:00"), Selesai: jamUji("2026-12-08 17:00")}, // bersamaan dengan sesi 1
-		{ID: 3, Kelas: k1, Mulai: jamUji("2026-12-08 16:30"), Selesai: jamUji("2026-12-08 17:30")}, // lajur 1 sudah kosong lagi
-		{ID: 4, Kelas: k2, Mulai: jamUji("2026-12-10 06:30"), Selesai: jamUji("2026-12-10 07:30")}, // sebelum jam 07:00
+		{ID: 1, Mulai: jamUji("2026-12-08 15:00"), Selesai: jamUji("2026-12-08 16:30")},
+		{ID: 2, Mulai: jamUji("2026-12-08 16:00"), Selesai: jamUji("2026-12-08 17:00")},
+		{ID: 3, Mulai: jamUji("2026-12-13 23:00"), Selesai: jamUji("2026-12-13 23:30")},
 	}
-	minggu, jamAwal, jamAkhir := susunMinggu(jamUji("2026-12-07 00:00"), sesi, jamUji("2026-12-08 09:00"))
-	if jamAwal != 6 || jamAkhir != 21 {
-		t.Fatalf("rentang jam seharusnya 6–21, dapat %d–%d", jamAwal, jamAkhir)
+	minggu := susunMinggu(jamUji("2026-12-07 00:00"), sesi, jamUji("2026-12-08 09:00"))
+	if len(minggu) != 7 || !minggu[1].HariIni || minggu[0].HariIni {
+		t.Fatal("seharusnya 7 hari dan Selasa 8 Des ditandai hari ini")
 	}
-	if !minggu[1].HariIni || minggu[0].HariIni {
-		t.Fatal("Selasa 8 Des seharusnya ditandai hari ini")
+	if len(minggu[1].Sesi) != 2 || len(minggu[6].Sesi) != 1 || len(minggu[0].Sesi) != 0 {
+		t.Fatalf("sesi masuk ke hari yang salah: Sen %d, Sel %d, Min %d", len(minggu[0].Sesi), len(minggu[1].Sesi), len(minggu[6].Sesi))
 	}
-	sel := minggu[1].Blok
-	if len(sel) != 3 || len(minggu[3].Blok) != 1 {
-		t.Fatalf("sesi masuk ke hari yang salah: Selasa %d, Kamis %d", len(sel), len(minggu[3].Blok))
+}
+
+func TestJamKosong(t *testing.T) {
+	db := bukaUji(t)
+	mtk := kelasUji(t, db, "Matematika", "Bu Sari", "Ruang 1")
+	ing := kelasUji(t, db, "Inggris", "Bu Rina", "Ruang 1")
+	db.TambahSesi(mtk, jamUji("2026-12-10 16:00"), 90*time.Minute, 1)
+	db.TambahSesi(ing, jamUji("2026-12-11 14:00"), time.Hour, 1)
+	mtkID := semuaSesi(t, db)[0].ID
+
+	slot, err := db.JamKosong(mtkID, jamUji("2026-12-11 00:00"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if sel[0].Atas != 9*60 || sel[0].Tinggi != 90 {
-		t.Fatalf("posisi sesi 15:00–16:30 salah: atas %d tinggi %d", sel[0].Atas, sel[0].Tinggi)
+	bentrok := map[string]bool{}
+	for _, s := range slot {
+		bentrok[s.Mulai.Format("15:04")] = s.Bentrok
 	}
-	if sel[0].Kiri != 0 || sel[1].Kiri != 50 || sel[2].Kiri != 0 || sel[0].Lebar != 50 {
-		t.Fatalf("sesi bersamaan seharusnya berdampingan: kiri %v %v %v, lebar %v", sel[0].Kiri, sel[1].Kiri, sel[2].Kiri, sel[0].Lebar)
+	// Sesi 90 menit vs Inggris 14:00–15:00 di Ruang 1: 12:30 bersambung (selesai 14:00), 13:00–14:30 bentrok, 15:00 boleh.
+	harap := map[string]bool{"07:00": false, "12:30": false, "13:00": true, "13:30": true, "14:00": true, "14:30": true, "15:00": false, "19:30": false}
+	for j, b := range harap {
+		if got, ada := bentrok[j]; !ada || got != b {
+			t.Errorf("jam %s: bentrok=%v ada=%v, seharusnya bentrok=%v", j, got, ada, b)
+		}
 	}
-	if b := minggu[3].Blok[0]; b.Atas != 30 || b.Lebar != 100 {
-		t.Fatalf("sesi 06:30 seharusnya di atas 30px dan selebar kolom: %+v", b)
+	if _, ada := bentrok["20:00"]; ada {
+		t.Error("20:00 + 90 menit lewat jam 21:00, seharusnya tidak ditawarkan")
+	}
+
+	// Di harinya sendiri, jadwal sesi itu sendiri tidak dianggap bentrok.
+	slot, _ = db.JamKosong(mtkID, jamUji("2026-12-10 00:00"))
+	for _, s := range slot {
+		if s.Bentrok {
+			t.Errorf("tidak ada sesi lain di 10 Des, tapi %s ditandai bentrok", s.Mulai.Format("15:04"))
+		}
+	}
+	if _, err := db.JamKosong(999, jamUji("2026-12-10 00:00")); err == nil {
+		t.Error("sesi yang tidak ada seharusnya gagal")
+	}
+}
+
+func TestPindahKembaliKeJadwalAwal(t *testing.T) {
+	db := bukaUji(t)
+	mtk := kelasUji(t, db, "Matematika", "Bu Sari", "Ruang 1")
+	db.TambahSesi(mtk, jamUji("2026-12-07 10:00"), time.Hour, 1)
+	id := semuaSesi(t, db)[0].ID
+
+	if err := db.PindahSesi(id, jamUji("2026-12-07 10:00")); err != nil { // "pindah" ke jam yang sama
+		t.Fatal(err)
+	}
+	if a := semuaSesi(t, db)[0].Asal; a != "" {
+		t.Fatalf("tidak benar-benar dipindah, asal seharusnya kosong: %q", a)
+	}
+	db.PindahSesi(id, jamUji("2026-12-08 10:00"))
+	db.PindahSesi(id, jamUji("2026-12-09 10:00"))
+	if a := semuaSesi(t, db)[0].Asal; a != "2026-12-07 10:00" {
+		t.Fatalf("asal seharusnya jadwal pertama, dapat %q", a)
+	}
+	db.PindahSesi(id, jamUji("2026-12-07 10:00"))
+	if a := semuaSesi(t, db)[0].Asal; a != "" {
+		t.Fatalf("kembali ke jadwal awal, asal seharusnya kosong: %q", a)
 	}
 }
