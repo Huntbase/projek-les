@@ -27,8 +27,12 @@ Dipakai oleh admin saja, berjalan di komputer sendiri dan dibuka lewat browser.
   kembali ternyata bentrok, kartunya ditandai **"Bentrok · pindahkan"** agar dipindah.
 - **Tampilan menyesuaikan lebar layar** (warna per kelas, hari ini ditandai):
   - HP (di bawah 760px): deretan hari di atas, daftar les per hari, panel pindah jadwal muncul dari bawah layar.
-  - Tablet/laptop (760–1599px): satu baris per hari dengan kartu berjajar; panel pindah jadwal muncul dari bawah.
-  - Layar lebar (1600px ke atas): tujuh kolom hari dan panel pindah jadwal di kanan.
+  - Tablet (760–899px): satu baris per hari dengan kartu berjajar; panel pindah jadwal muncul dari bawah.
+  - Laptop/komputer (900px ke atas): **grid jam seperti kalender**: tujuh kolom hari, baris per jam (07:00–21:00,
+    melebar bila ada les di luar jam itu), kartu les setinggi durasinya, les yang jamnya bertumpuk ditaruh berdampingan,
+    garis merah penanda jam sekarang, dan hari libur di baris atas. Panel pindah jadwal muncul di tengah layar.
+  - Layar lebar (1200px ke atas): **kalender bulan kecil** dan formulir di samping kiri; klik tanggal mana pun untuk
+    loncat ke minggunya (tanggal merah berwarna merah).
 
 ## Database: SQLite
 

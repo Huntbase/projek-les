@@ -17,6 +17,7 @@ var halamanHTML string
 
 var namaHari = []string{"Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"}
 var namaBulan = []string{"", "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"}
+var namaBulanPanjang = []string{"", "Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
 
 func tanggal(t time.Time) string {
 	return namaHari[t.Weekday()] + ", " + strconv.Itoa(t.Day()) + " " + namaBulan[t.Month()] + " " + strconv.Itoa(t.Year())
@@ -25,13 +26,15 @@ func tanggal(t time.Time) string {
 func singkat(t time.Time) string { return namaHari[t.Weekday()][:3] }
 
 var tmpl = template.Must(template.New("halaman").Funcs(template.FuncMap{
-	"tanggal":  tanggal,
-	"singkat":  singkat,
-	"jam":      func(t time.Time) string { return t.Format("15:04") },
-	"tgl":      func(t time.Time) string { return t.Format("2006-01-02") },
-	"bulan":    func(t time.Time) string { return namaBulan[t.Month()] + " " + strconv.Itoa(t.Year()) },
-	"warna":    func(k Kelas) int64 { return k.ID % 6 },
-	"menit":    func(s Sesi) int { return int(s.Selesai.Sub(s.Mulai).Minutes()) },
+	"tanggal": tanggal,
+	"singkat": singkat,
+	"jam":     func(t time.Time) string { return t.Format("15:04") },
+	"tgl":     func(t time.Time) string { return t.Format("2006-01-02") },
+	"bulan":   func(t time.Time) string { return namaBulan[t.Month()] + " " + strconv.Itoa(t.Year()) },
+	"warna":   func(k Kelas) int64 { return k.ID % 6 },
+	"menit":   func(s Sesi) int { return int(s.Selesai.Sub(s.Mulai).Minutes()) },
+	// dari: menit sejak jam pertama grid, untuk letak kartu
+	"dari":     func(t time.Time, jamAwal int) int { return (t.Hour()-jamAwal)*60 + t.Minute() },
 	"polaHari": polaHari,
 	"namaWD":   func(d time.Weekday) string { return namaHari[d][:3] },
 	"bit":      func(mask int, d time.Weekday) bool { return mask&(1<<d) != 0 },
@@ -61,7 +64,76 @@ type hari struct {
 	Tanggal time.Time
 	HariIni bool
 	Libur   string // nama hari libur, kosong bila bukan
-	Sesi    []Sesi
+	Sesi    []kartu
+}
+
+// kartu: sesi plus letaknya di grid jam. Sesi yang bertumpuk jamnya dibagi ke beberapa lajur berdampingan.
+type kartu struct {
+	Sesi
+	Lajur, Lajurs int
+}
+
+// bagiLajur memberi lajur pada sesi satu hari (urut jam mulai): tiap kelompok sesi yang saling tumpuk
+// dibagi selebar jumlah lajur yang dipakai kelompok itu.
+func bagiLajur(ks []kartu) {
+	for i := 0; i < len(ks); {
+		var akhir []time.Time // jam selesai terakhir per lajur
+		selesai := ks[i].Selesai
+		j := i
+		for ; j < len(ks) && ks[j].Mulai.Before(selesai); j++ {
+			l := 0
+			for l < len(akhir) && akhir[l].After(ks[j].Mulai) {
+				l++
+			}
+			if l == len(akhir) {
+				akhir = append(akhir, ks[j].Selesai)
+			} else {
+				akhir[l] = ks[j].Selesai
+			}
+			ks[j].Lajur = l
+			selesai = maxWaktu(selesai, ks[j].Selesai)
+		}
+		for ; i < j; i++ {
+			ks[i].Lajurs = len(akhir)
+		}
+	}
+}
+
+// rentangJam: jam pertama dan terakhir grid, paling sedikit 07:00–21:00, melebar bila ada sesi di luar itu.
+func rentangJam(sesi []Sesi) (awal, akhir int) {
+	awal, akhir = 7, 21
+	for _, s := range sesi {
+		awal = min(awal, s.Mulai.Hour())
+		h := s.Selesai.Hour()
+		if s.Selesai.Minute() > 0 {
+			h++
+		}
+		if s.Selesai.Day() != s.Mulai.Day() {
+			h = 24
+		}
+		akhir = max(akhir, h)
+	}
+	return
+}
+
+type hariKecil struct {
+	Tanggal                       time.Time
+	Luar, HariIni, Dipilih, Libur bool
+}
+
+// bulanKecil menyusun kalender satu bulan (Senin dulu) untuk loncat ke minggu mana pun.
+func bulanKecil(bulan, awal, kini time.Time, libur map[string]bool) [][]hariKecil {
+	pertama := time.Date(bulan.Year(), bulan.Month(), 1, 0, 0, 0, 0, time.Local)
+	var baris [][]hariKecil
+	for m := senin(pertama); m.Month() == bulan.Month() || m.Before(pertama); m = m.AddDate(0, 0, 7) {
+		var b []hariKecil
+		for i := 0; i < 7; i++ {
+			t := m.AddDate(0, 0, i)
+			b = append(b, hariKecil{t, t.Month() != bulan.Month(), t.Equal(kini), senin(t).Equal(awal), libur[t.Format(fTgl)]})
+		}
+		baris = append(baris, b)
+	}
+	return baris
 }
 
 // urutanHari: Senin dulu, seperti kalender Indonesia.
@@ -95,9 +167,10 @@ func susunMinggu(awal time.Time, sesi []Sesi, kini time.Time) []hari {
 		minggu[i] = hari{Tanggal: t, HariIni: t.Format(fTgl) == kini.Format(fTgl)}
 		for _, s := range sesi {
 			if s.Mulai.Format(fTgl) == t.Format(fTgl) {
-				minggu[i].Sesi = append(minggu[i].Sesi, s)
+				minggu[i].Sesi = append(minggu[i].Sesi, kartu{Sesi: s})
 			}
 		}
+		bagiLajur(minggu[i].Sesi)
 	}
 	return minggu
 }
@@ -187,9 +260,34 @@ func main() {
 		for _, l := range liburMinggu {
 			minggu[int(l.Tanggal.Sub(awal).Hours()/24+0.5)].Libur = l.Nama
 		}
+		// Kalender bulan kecil: bulan dari hari Kamis minggu ini (bagian terbesar minggu itu).
+		tengah := awal.AddDate(0, 0, 3)
+		pertama := time.Date(tengah.Year(), tengah.Month(), 1, 0, 0, 0, 0, time.Local)
+		liburBulan, err := db.LiburAntara(senin(pertama), senin(pertama).AddDate(0, 0, 42))
+		if err != nil {
+			http.Error(w, err.Error(), 500)
+			return
+		}
+		merah := map[string]bool{}
+		for _, l := range liburBulan {
+			merah[l.Tanggal.Format(fTgl)] = true
+		}
+		jamAwal, jamAkhir := rentangJam(sesi)
+		var jams []int
+		for h := jamAwal; h < jamAkhir; h++ {
+			jams = append(jams, h)
+		}
+		sekarang := time.Now()
+		garisKini := -1 // posisi garis "sekarang" dalam menit dari awal grid
+		if m := (sekarang.Hour()-jamAwal)*60 + sekarang.Minute(); m >= 0 && sekarang.Hour() < jamAkhir {
+			garisKini = m
+		}
 		data := map[string]any{
 			"Awal": awal, "Akhir": awal.AddDate(0, 0, 6), "Lalu": awal.AddDate(0, 0, -7), "Depan": awal.AddDate(0, 0, 7),
 			"Hari": minggu, "Jumlah": len(sesi), "Kini": kini,
+			"JamAwal": jamAwal, "Jams": jams, "GarisKini": garisKini,
+			"Bulan": bulanKecil(tengah, awal, kini, merah), "JudulBulan": namaBulanPanjang[tengah.Month()] + " " + strconv.Itoa(tengah.Year()),
+			"BulanLalu": pertama.AddDate(0, -1, 0), "BulanDepan": pertama.AddDate(0, 1, 0),
 			"Kelas": kelas, "Rutin": rutin, "Libur": liburDepan, "UrutanHari": urutanHari, "HariKerja": HariKerja,
 			"Pesan": r.FormValue("pesan"), "OK": r.FormValue("ok") != "",
 		}

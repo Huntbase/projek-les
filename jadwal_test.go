@@ -247,3 +247,25 @@ func TestPindahKembaliKeJadwalAwal(t *testing.T) {
 		t.Fatalf("kembali ke jadwal awal, asal seharusnya kosong: %q", a)
 	}
 }
+
+func TestBagiLajur(t *testing.T) {
+	k := func(a, b string) kartu {
+		return kartu{Sesi: Sesi{Mulai: jamUji("2026-12-08 " + a), Selesai: jamUji("2026-12-08 " + b)}}
+	}
+	// 08–09:30 dan 08–09 bertumpuk (2 lajur); 09:00–10:00 masuk lajur kedua yang sudah kosong;
+	// 11–12 berdiri sendiri (1 lajur, selebar kolom).
+	ks := []kartu{k("08:00", "09:30"), k("08:00", "09:00"), k("09:00", "10:00"), k("11:00", "12:00")}
+	bagiLajur(ks)
+	harap := [][2]int{{0, 2}, {1, 2}, {1, 2}, {0, 1}}
+	for i, h := range harap {
+		if ks[i].Lajur != h[0] || ks[i].Lajurs != h[1] {
+			t.Errorf("sesi %d: lajur %d dari %d, seharusnya %d dari %d", i, ks[i].Lajur, ks[i].Lajurs, h[0], h[1])
+		}
+	}
+	if a, b := rentangJam(nil); a != 7 || b != 21 {
+		t.Errorf("rentang bawaan %d–%d, seharusnya 7–21", a, b)
+	}
+	if a, b := rentangJam([]Sesi{ks[0].Sesi, {Mulai: jamUji("2026-12-08 06:30"), Selesai: jamUji("2026-12-08 21:15")}}); a != 6 || b != 22 {
+		t.Errorf("rentang melebar %d–%d, seharusnya 6–22", a, b)
+	}
+}
