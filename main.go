@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -24,13 +25,28 @@ func tanggal(t time.Time) string {
 func singkat(t time.Time) string { return namaHari[t.Weekday()][:3] }
 
 var tmpl = template.Must(template.New("halaman").Funcs(template.FuncMap{
-	"tanggal": tanggal,
-	"singkat": singkat,
-	"jam":     func(t time.Time) string { return t.Format("15:04") },
-	"tgl":     func(t time.Time) string { return t.Format("2006-01-02") },
-	"bulan":   func(t time.Time) string { return namaBulan[t.Month()] + " " + strconv.Itoa(t.Year()) },
-	"warna":   func(k Kelas) int64 { return k.ID % 6 },
-	"menit":   func(s Sesi) int { return int(s.Selesai.Sub(s.Mulai).Minutes()) },
+	"tanggal":  tanggal,
+	"singkat":  singkat,
+	"jam":      func(t time.Time) string { return t.Format("15:04") },
+	"tgl":      func(t time.Time) string { return t.Format("2006-01-02") },
+	"bulan":    func(t time.Time) string { return namaBulan[t.Month()] + " " + strconv.Itoa(t.Year()) },
+	"warna":    func(k Kelas) int64 { return k.ID % 6 },
+	"menit":    func(s Sesi) int { return int(s.Selesai.Sub(s.Mulai).Minutes()) },
+	"polaHari": polaHari,
+	"namaWD":   func(d time.Weekday) string { return namaHari[d][:3] },
+	"bit":      func(mask int, d time.Weekday) bool { return mask&(1<<d) != 0 },
+	"angka":    func(d time.Weekday) int { return int(d) },
+	"tglPendek": func(t time.Time) string {
+		return singkat(t) + " " + strconv.Itoa(t.Day()) + " " + namaBulan[t.Month()] + " " + strconv.Itoa(t.Year())
+	},
+	// tglTeks: "2026-12-07" → "7 Des 2026"
+	"tglTeks": func(s string) string {
+		t, err := time.ParseInLocation(fTgl, s, time.Local)
+		if err != nil {
+			return s
+		}
+		return strconv.Itoa(t.Day()) + " " + namaBulan[t.Month()] + " " + strconv.Itoa(t.Year())
+	},
 	// asal: "2026-12-09 15:30" → "Rab 9 Des 15:30"
 	"asal": func(s string) string {
 		t, err := time.ParseInLocation(formatWaktu, s, time.Local)
@@ -44,7 +60,30 @@ var tmpl = template.Must(template.New("halaman").Funcs(template.FuncMap{
 type hari struct {
 	Tanggal time.Time
 	HariIni bool
+	Libur   string // nama hari libur, kosong bila bukan
 	Sesi    []Sesi
+}
+
+// urutanHari: Senin dulu, seperti kalender Indonesia.
+var urutanHari = []time.Weekday{time.Monday, time.Tuesday, time.Wednesday, time.Thursday, time.Friday, time.Saturday, time.Sunday}
+
+// polaHari: bit hari → "Sen–Jum", "Setiap hari", atau "Sen, Rab, Jum".
+func polaHari(mask int) string {
+	switch mask {
+	case HariKerja:
+		return "Sen–Jum"
+	case HariKerja | 1<<time.Saturday:
+		return "Sen–Sab"
+	case 1<<7 - 1:
+		return "Setiap hari"
+	}
+	var nama []string
+	for _, h := range urutanHari {
+		if mask&(1<<h) != 0 {
+			nama = append(nama, namaHari[h][:3])
+		}
+	}
+	return strings.Join(nama, ", ")
 }
 
 // susunMinggu membagi sesi (sudah urut waktu) ke tujuh hari mulai dari awal.
@@ -113,6 +152,12 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		awal := senin(tglForm(r, "minggu", time.Now()))
+		kini := hariSaja(time.Now())
+		// Sesi jadwal rutin dibuat bergulir: selalu ada sampai setahun ke depan (atau sampai minggu yang dilihat).
+		if err := db.Lengkapi(maxWaktu(kini.AddDate(0, 0, cakrawala), awal.AddDate(0, 0, 6))); err != nil {
+			http.Error(w, err.Error(), 500)
+			return
+		}
 		sesi, err := db.SesiAntara(awal, awal.AddDate(0, 0, 7))
 		if err != nil {
 			http.Error(w, err.Error(), 500)
@@ -123,10 +168,30 @@ func main() {
 			http.Error(w, err.Error(), 500)
 			return
 		}
+		rutin, err := db.RutinAktif(kini)
+		if err != nil {
+			http.Error(w, err.Error(), 500)
+			return
+		}
+		liburMinggu, err := db.LiburAntara(awal, awal.AddDate(0, 0, 7))
+		if err != nil {
+			http.Error(w, err.Error(), 500)
+			return
+		}
+		liburDepan, err := db.LiburAntara(kini, kini.AddDate(1, 0, 0))
+		if err != nil {
+			http.Error(w, err.Error(), 500)
+			return
+		}
+		minggu := susunMinggu(awal, sesi, time.Now())
+		for _, l := range liburMinggu {
+			minggu[int(l.Tanggal.Sub(awal).Hours()/24+0.5)].Libur = l.Nama
+		}
 		data := map[string]any{
 			"Awal": awal, "Akhir": awal.AddDate(0, 0, 6), "Lalu": awal.AddDate(0, 0, -7), "Depan": awal.AddDate(0, 0, 7),
-			"Hari": susunMinggu(awal, sesi, time.Now()), "Jumlah": len(sesi),
-			"Kelas": kelas, "Pesan": r.FormValue("pesan"), "OK": r.FormValue("ok") != "",
+			"Hari": minggu, "Jumlah": len(sesi), "Kini": kini,
+			"Kelas": kelas, "Rutin": rutin, "Libur": liburDepan, "UrutanHari": urutanHari, "HariKerja": HariKerja,
+			"Pesan": r.FormValue("pesan"), "OK": r.FormValue("ok") != "",
 		}
 		for i := range sesi {
 			if strconv.FormatInt(sesi[i].ID, 10) == r.FormValue("sesi") {
@@ -170,6 +235,36 @@ func main() {
 	})
 	mux.HandleFunc("POST /hapus", func(w http.ResponseWriter, r *http.Request) {
 		kembali(w, r, tglForm(r, "minggu", time.Now()), db.HapusSesi(idForm(r, "id")))
+	})
+	mux.HandleFunc("POST /rutin", func(w http.ResponseWriter, r *http.Request) {
+		r.ParseForm()
+		hari := 0
+		for _, h := range r.Form["hari"] {
+			if n, err := strconv.Atoi(h); err == nil && n >= 0 && n < 7 {
+				hari |= 1 << n
+			}
+		}
+		menit, _ := strconv.Atoi(r.FormValue("durasi"))
+		mulai := tglForm(r, "mulai", time.Now())
+		err := db.TambahRutin(idForm(r, "kelas"), hari, r.FormValue("jam"), time.Duration(menit)*time.Minute, mulai)
+		kembali(w, r, mulai, err)
+	})
+	mux.HandleFunc("POST /rutin/hentikan", func(w http.ResponseWriter, r *http.Request) {
+		kembali(w, r, tglForm(r, "minggu", time.Now()), db.HentikanRutin(idForm(r, "id"), tglForm(r, "dari", time.Now())))
+	})
+	mux.HandleFunc("POST /libur", func(w http.ResponseWriter, r *http.Request) {
+		t, err := time.ParseInLocation(fTgl, r.FormValue("tanggal"), time.Local)
+		if err == nil {
+			err = db.TambahLibur(t, r.FormValue("nama"))
+		}
+		kembali(w, r, t, err)
+	})
+	mux.HandleFunc("POST /libur/hapus", func(w http.ResponseWriter, r *http.Request) {
+		t, err := time.ParseInLocation(fTgl, r.FormValue("tanggal"), time.Local)
+		if err == nil {
+			err = db.HapusLibur(t)
+		}
+		kembali(w, r, tglForm(r, "minggu", time.Now()), err)
 	})
 
 	log.Printf("Aplikasi jadwal les berjalan di http://%s (tekan Ctrl+C untuk berhenti)", *alamat)

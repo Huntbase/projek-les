@@ -15,6 +15,16 @@ Dipakai oleh admin saja, berjalan di komputer sendiri dan dibuka lewat browser.
   (10:00–11:00 lalu 11:00–12:00) tidak dianggap bentrok. Penulisan huruf besar/kecil tidak berpengaruh ("bu sari" = "Bu Sari").
 - Bila menambah sesi berulang dan satu minggu saja bentrok, **tidak ada** sesi yang disimpan (tidak tersimpan setengah).
 - **Hapus sesi** yang salah input.
+- **Jadwal rutin**: les tetap tiap minggu, misalnya **Senin–Jumat jam 15:00, 90 menit**, mulai tanggal tertentu.
+  Sesinya dibuat otomatis untuk setahun ke depan dan terus bergulir sendiri tiap kali halaman dibuka
+  (ganti minggu, bulan, tahun tanpa perlu diisi ulang). Bila ada satu saja yang bentrok, jadwal rutin ditolak.
+  Satu sesi rutin tetap bisa dipindah atau dihapus tanpa mengubah minggu lain. Tombol **Hentikan** mengakhiri
+  jadwal rutin mulai tanggal tertentu (sesi sebelumnya tetap ada).
+- **Tanggal merah otomatis libur**: libur nasional dan cuti bersama Indonesia **2026 dan 2027** sudah terisi.
+  Les rutin (dan sesi yang diulang beberapa minggu) di tanggal itu otomatis tidak diadakan, dan harinya ditandai
+  "Libur · nama hari raya". Sesi satuan yang sengaja dibuat di hari libur tetap disimpan.
+  Admin bisa menambah libur sendiri (misal libur semester) atau menghapus libur; bila libur dihapus dan les yang
+  kembali ternyata bentrok, kartunya ditandai **"Bentrok · pindahkan"** agar dipindah.
 - **Tampilan menyesuaikan lebar layar** (warna per kelas, hari ini ditandai):
   - HP (di bawah 760px): deretan hari di atas, daftar les per hari, panel pindah jadwal muncul dari bawah layar.
   - Tablet/laptop (760–1599px): satu baris per hari dengan kartu berjajar; panel pindah jadwal muncul dari bawah.
@@ -64,15 +74,19 @@ go test -v ./...
 Uji ada di `jadwal_test.go` dan memeriksa: bentrok tutor, bentrok ruang, sesi bersambung boleh, sesi berulang
 "semua atau tidak sama sekali", pindah jadwal (ditolak bila bentrok dan data tidak berubah, durasi tetap,
 jadwal awal tercatat), isian tidak sah, perhitungan hari Senin, pembagian sesi per hari, daftar jam kosong, dan kembali ke jadwal awal.
+`rutin_test.go` memeriksa: rutin Senin–Jumat melewati Natal, bergulir sampai tahun berikutnya, rutin bentrok ditolak,
+hapus/pindah/hentikan sesi rutin, tambah/hapus libur, sesi berulang melewati libur, dan pembaruan database lama.
 
 ## Isi folder
 
 | Berkas | Isi |
 |---|---|
 | `jadwal.go` | Database (tabel `kelas` dan `sesi`), tambah/pindah/hapus sesi, dan **cek bentrok**. |
+| `rutin.go` | Jadwal rutin yang bergulir otomatis dan daftar hari libur (termasuk tanggal merah 2026–2027). |
 | `main.go` | Server web: halaman dan formulir. |
 | `halaman.html` | Tampilan halaman (ikut tertanam di program saat di-build). |
 | `jadwal_test.go` | Uji logika jadwal dan bentrok. |
+| `rutin_test.go` | Uji jadwal rutin dan hari libur. |
 | `les.db` | Data Anda (dibuat otomatis, jangan dihapus). |
 
 ## Batasan yang perlu diketahui
@@ -82,3 +96,7 @@ jadwal awal tercatat), isian tidak sah, perhitungan hari Senin, pembagian sesi p
 - Belum ada data siswa per kelas, jadi bentrok **siswa** (satu siswa ikut dua kelas di jam sama) belum dicek.
 - Data kelas belum bisa diubah atau dihapus setelah dibuat.
 - Waktu memakai zona waktu komputer.
+- **Tanggal merah 2028 dan seterusnya belum ada.** Tambahkan sendiri lewat kotak "Hari libur" setelah pemerintah
+  mengumumkan SKB 3 Menteri (biasanya sekitar September tahun sebelumnya). Daftar 2027 diambil dari berita SKB;
+  sebaiknya dicocokkan sekali dengan dokumen resminya.
+- Database lama otomatis diperbarui saat aplikasi pertama kali dibuka; tetap salin `les.db` sebagai cadangan dulu.
