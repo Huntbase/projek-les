@@ -13,7 +13,9 @@ Dipakai oleh admin saja, berjalan di komputer sendiri dan dibuka lewat browser.
   (10:00–11:00 lalu 11:00–12:00) tidak dianggap bentrok. Penulisan huruf besar/kecil tidak berpengaruh ("bu sari" = "Bu Sari").
 - Bila menambah sesi berulang dan satu minggu saja bentrok, **tidak ada** sesi yang disimpan (tidak tersimpan setengah).
 - **Hapus sesi** yang salah input.
-- Tampilan per minggu (Senin–Minggu) dengan tombol minggu lalu / minggu depan.
+- **Kalender mingguan berkotak** (Senin–Minggu, jam 07:00–21:00, melebar otomatis bila ada sesi di luar jam itu).
+  Tiap kelas punya warna sendiri; sesi yang jamnya bersamaan (beda tutor dan ruang) tampil berdampingan.
+  Klik sebuah sesi untuk membuka panel pindah jadwal / hapus di sebelah kanan.
 
 ## Database: SQLite
 
@@ -58,7 +60,7 @@ go test -v ./...
 
 Uji ada di `jadwal_test.go` dan memeriksa: bentrok tutor, bentrok ruang, sesi bersambung boleh, sesi berulang
 "semua atau tidak sama sekali", pindah jadwal (ditolak bila bentrok dan data tidak berubah, durasi tetap,
-jadwal awal tercatat), isian tidak sah, dan perhitungan hari Senin.
+jadwal awal tercatat), isian tidak sah, perhitungan hari Senin, dan susunan kotak di kalender.
 
 ## Isi folder
 

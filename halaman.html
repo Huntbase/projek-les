@@ -5,100 +5,183 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jadwal Les</title>
 <style>
-  body { font-family: system-ui, sans-serif; margin: 0; background: #f6f7f9; color: #1d2330; }
-  main { max-width: 900px; margin: 0 auto; padding: 16px; }
-  h1 { font-size: 1.4rem; margin: 8px 0 16px; }
-  h2 { font-size: 1.05rem; margin: 0 0 8px; }
-  .kotak { background: #fff; border: 1px solid #dde1e7; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; }
-  .nav { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  .pesan { background: #fdecec; border-color: #e5a3a3; white-space: pre-line; }
-  .ok { background: #e9f7ee; border-color: #9fd3b0; }
-  .sesi { border-top: 1px solid #eef0f3; padding: 8px 0; }
-  .sesi:first-of-type { border-top: 0; }
-  .kecil { color: #5b6475; font-size: .9rem; }
-  form.baris { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
-  label { display: flex; flex-direction: column; font-size: .85rem; gap: 2px; }
-  input, select, button { font: inherit; padding: 6px 8px; border: 1px solid #c4cad4; border-radius: 6px; }
-  button { background: #2457c5; color: #fff; border-color: #2457c5; cursor: pointer; }
-  button.hapus { background: #fff; color: #b42318; border-color: #e5a3a3; }
-  details summary { cursor: pointer; color: #2457c5; font-size: .9rem; }
-  a { color: #2457c5; }
+  :root {
+    --latar: #f3f4f8; --kartu: #fff; --garis: #e4e6ee; --teks: #1c2233; --redup: #6b7285; --utama: #4f46e5;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; background: var(--latar); color: var(--teks); font-size: 15px; }
+  a { color: var(--utama); text-decoration: none; }
+  .atas { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 14px 20px; background: var(--kartu); border-bottom: 1px solid var(--garis); }
+  .atas h1 { font-size: 1.15rem; margin: 0 12px 0 0; }
+  .atas .periode { font-weight: 600; min-width: 190px; }
+  .tombol { display: inline-flex; align-items: center; justify-content: center; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--garis); background: var(--kartu); color: var(--teks); font: inherit; cursor: pointer; }
+  .tombol:hover { background: #f0f1f6; }
+  .tombol.utama { background: var(--utama); border-color: var(--utama); color: #fff; }
+  .tombol.utama:hover { background: #4338ca; }
+  .tombol.bahaya { color: #b42318; border-color: #f1c0bb; }
+  .jumlah { color: var(--redup); font-size: .9rem; margin-left: auto; }
+
+  .tata { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; padding: 16px 20px; align-items: start; }
+  @media (max-width: 960px) { .tata { grid-template-columns: 1fr; } }
+
+  .kalender { background: var(--kartu); border: 1px solid var(--garis); border-radius: 12px; overflow-x: auto; }
+  .kisi { display: grid; grid-template-columns: 56px repeat(7, minmax(110px, 1fr)); min-width: 830px; }
+  .kepala { position: sticky; top: 0; background: var(--kartu); border-bottom: 1px solid var(--garis); padding: 10px 6px; text-align: center; z-index: 2; }
+  .kepala .nama { color: var(--redup); font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
+  .kepala .tgl { font-size: 1.25rem; font-weight: 650; line-height: 1.4; }
+  .kepala.kini .tgl { display: inline-block; min-width: 2em; border-radius: 999px; background: var(--utama); color: #fff; }
+  .jam { position: relative; }
+  .baris-jam { height: 60px; padding: 2px 8px 0 0; text-align: right; color: var(--redup); font-size: .75rem; }
+  .kolom { position: relative; border-left: 1px solid var(--garis);
+    background-image: repeating-linear-gradient(to bottom, var(--garis) 0 1px, transparent 1px 60px); }
+  .kolom.kini { background-color: #f7f7ff; }
+
+  .blok { position: absolute; padding: 4px 6px; border-radius: 8px; border-left: 4px solid; overflow: hidden;
+    font-size: .78rem; line-height: 1.3; color: var(--teks); box-shadow: 0 1px 2px rgb(0 0 0 / .06); }
+  .blok:hover, .blok.dipilih { box-shadow: 0 0 0 2px var(--utama); z-index: 1; }
+  .blok b { display: block; font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .blok .ket { color: var(--redup); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .blok .pindah { font-size: .7rem; color: var(--redup); }
+  .w0 { background: #eef0ff; border-color: #6366f1; }
+  .w1 { background: #e7f7ef; border-color: #16a34a; }
+  .w2 { background: #fff4e5; border-color: #ea8a0c; }
+  .w3 { background: #fdecf3; border-color: #db2777; }
+  .w4 { background: #e6f6fb; border-color: #0891b2; }
+  .w5 { background: #f3eefe; border-color: #9333ea; }
+
+  aside { display: flex; flex-direction: column; gap: 14px; }
+  .kartu { background: var(--kartu); border: 1px solid var(--garis); border-radius: 12px; padding: 14px 16px; }
+  .kartu h2 { font-size: 1rem; margin: 0 0 10px; }
+  .pesan { background: #fdecec; border-color: #f1c0bb; white-space: pre-line; font-size: .9rem; }
+  .ok { background: #e9f7ee; border-color: #a7dcb9; }
+  .terpilih { border: 2px solid var(--utama); }
+  form { display: grid; gap: 8px; }
+  .dua { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  label { display: grid; gap: 3px; font-size: .82rem; color: var(--redup); }
+  input, select { font: inherit; color: var(--teks); padding: 7px 9px; border: 1px solid #cfd3de; border-radius: 8px; background: #fff; width: 100%; }
+  input:focus, select:focus { outline: 2px solid var(--utama); outline-offset: -1px; }
+  .rinci { font-size: .9rem; line-height: 1.6; margin-bottom: 10px; }
+  .redup { color: var(--redup); font-size: .85rem; }
+  .daftar { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: .88rem; }
+  .daftar li { display: flex; gap: 8px; align-items: center; }
+  .titik { width: 10px; height: 10px; border-radius: 3px; border-left: 0; flex: none; }
+  .titik.w0 { background: #6366f1; } .titik.w1 { background: #16a34a; } .titik.w2 { background: #ea8a0c; }
+  .titik.w3 { background: #db2777; } .titik.w4 { background: #0891b2; } .titik.w5 { background: #9333ea; }
 </style>
 </head>
 <body>
-<main>
+<header class="atas">
   <h1>Jadwal Les</h1>
+  <a class="tombol" href="/?minggu={{tgl .Lalu}}" aria-label="Minggu sebelumnya">&larr;</a>
+  <a class="tombol" href="/">Minggu ini</a>
+  <a class="tombol" href="/?minggu={{tgl .Depan}}" aria-label="Minggu berikutnya">&rarr;</a>
+  <span class="periode">{{.Awal.Day}} – {{.Akhir.Day}} {{bulan .Akhir}}</span>
+  <span class="jumlah">{{.Jumlah}} sesi minggu ini</span>
+</header>
 
-  {{if .Pesan}}<div class="kotak pesan" role="alert">{{.Pesan}}</div>{{end}}
-  {{if .OK}}<div class="kotak ok" role="status">Tersimpan.</div>{{end}}
+{{$awal := .Awal}}{{$pilih := .Pilih}}
+<div class="tata">
+  <main class="kalender">
+    <div class="kisi">
+      <div class="kepala"></div>
+      {{range .Hari}}
+      <div class="kepala{{if .HariIni}} kini{{end}}"><div class="nama">{{singkat .Tanggal}}</div><div class="tgl">{{.Tanggal.Day}}</div></div>
+      {{end}}
 
-  <div class="kotak nav">
-    <a href="/?minggu={{tgl .Lalu}}">&larr; Minggu lalu</a>
-    <strong>Minggu {{tanggal .Awal}}</strong>
-    <a href="/?minggu={{tgl .Depan}}">Minggu depan &rarr;</a>
-  </div>
+      <div class="jam">
+        {{range .Jam}}<div class="baris-jam">{{printf "%02d:00" .}}</div>{{end}}
+      </div>
+      {{range .Hari}}
+      <div class="kolom{{if .HariIni}} kini{{end}}" style="height: {{$.Tinggi}}px">
+        {{range .Blok}}
+        <a class="blok w{{.Warna}}{{if $pilih}}{{if eq $pilih.ID .ID}} dipilih{{end}}{{end}}"
+           style="top: {{.Atas}}px; height: {{.Tinggi}}px; left: calc({{.Kiri}}% + 3px); width: calc({{.Lebar}}% - 6px)"
+           href="/?minggu={{tgl $awal}}&amp;sesi={{.ID}}"
+           title="{{.Kelas.Nama}} · {{jam .Mulai}}–{{jam .Selesai}} · Tutor {{.Kelas.Tutor}} · {{.Kelas.Ruang}}">
+          <b>{{.Kelas.Nama}}</b>
+          <span class="ket">{{jam .Mulai}}–{{jam .Selesai}}</span>
+          <span class="ket">{{.Kelas.Tutor}} · {{.Kelas.Ruang}}</span>
+          {{if .Asal}}<span class="pindah">↻ dipindah</span>{{end}}
+        </a>
+        {{end}}
+      </div>
+      {{end}}
+    </div>
+  </main>
 
-  {{$awal := .Awal}}
-  {{range .Hari}}
-  <section class="kotak">
-    <h2>{{tanggal .Tanggal}}</h2>
-    {{range .Sesi}}
-    <div class="sesi">
-      <strong>{{jam .Mulai}}–{{jam .Selesai}}</strong> {{.Kelas.Nama}}
-      <span class="kecil">· Tutor {{.Kelas.Tutor}} · {{.Kelas.Ruang}}</span>
-      {{if .Asal}}<div class="kecil">Dipindah dari jadwal awal {{.Asal}}</div>{{end}}
-      <details>
-        <summary>Pindah jadwal / hapus</summary>
-        <form class="baris" method="post" action="/pindah">
-          <input type="hidden" name="id" value="{{.ID}}">
-          <input type="hidden" name="minggu" value="{{tgl $awal}}">
+  <aside>
+    {{if .Pesan}}<div class="kartu pesan" role="alert">{{.Pesan}}</div>{{end}}
+    {{if .OK}}<div class="kartu ok" role="status">Tersimpan.</div>{{end}}
+
+    {{with .Pilih}}
+    <section class="kartu terpilih">
+      <h2>{{.Kelas.Nama}}</h2>
+      <div class="rinci">
+        {{tanggal .Mulai}}, {{jam .Mulai}}–{{jam .Selesai}}<br>
+        Tutor {{.Kelas.Tutor}} · {{.Kelas.Ruang}}
+        {{if .Asal}}<br><span class="redup">Dipindah dari jadwal awal {{.Asal}}</span>{{end}}
+      </div>
+      <form method="post" action="/pindah">
+        <input type="hidden" name="id" value="{{.ID}}">
+        <input type="hidden" name="minggu" value="{{tgl $awal}}">
+        <div class="dua">
           <label>Tanggal baru <input type="date" name="tanggal" value="{{tgl .Mulai}}" required></label>
           <label>Jam mulai baru <input type="time" name="jam" value="{{jam .Mulai}}" required></label>
-          <button>Pindahkan</button>
-        </form>
-        <form method="post" action="/hapus" style="margin-top:6px">
-          <input type="hidden" name="id" value="{{.ID}}">
-          <input type="hidden" name="minggu" value="{{tgl $awal}}">
-          <button class="hapus">Hapus sesi ini</button>
-        </form>
-      </details>
-    </div>
-    {{else}}<div class="kecil">Tidak ada les.</div>{{end}}
-  </section>
-  {{end}}
-
-  <section class="kotak">
-    <h2>Tambah sesi les</h2>
-    {{if .Kelas}}
-    <form class="baris" method="post" action="/sesi">
-      <input type="hidden" name="minggu" value="{{tgl .Awal}}">
-      <label>Kelas
-        <select name="kelas" required>
-          {{range .Kelas}}<option value="{{.ID}}">{{.Nama}} ({{.Tutor}}, {{.Ruang}})</option>{{end}}
-        </select>
-      </label>
-      <label>Tanggal <input type="date" name="tanggal" value="{{tgl .Awal}}" required></label>
-      <label>Jam mulai <input type="time" name="jam" value="15:00" required></label>
-      <label>Durasi (menit) <input type="number" name="durasi" value="90" min="15" max="720" step="5" required></label>
-      <label>Ulangi tiap minggu (kali) <input type="number" name="ulang" value="1" min="1" max="52" required></label>
-      <button>Tambah</button>
-    </form>
-    {{else}}<div class="kecil">Buat kelas dulu di bawah.</div>{{end}}
-  </section>
-
-  <section class="kotak">
-    <h2>Tambah kelas</h2>
-    <form class="baris" method="post" action="/kelas">
-      <input type="hidden" name="minggu" value="{{tgl .Awal}}">
-      <label>Nama kelas <input name="nama" placeholder="Matematika SMP A" required></label>
-      <label>Tutor <input name="tutor" placeholder="Bu Sari" required></label>
-      <label>Ruang <input name="ruang" placeholder="Ruang 1" required></label>
-      <button>Simpan kelas</button>
-    </form>
-    {{if .Kelas}}
-    <ul class="kecil">{{range .Kelas}}<li>{{.Nama}} · Tutor {{.Tutor}} · {{.Ruang}}</li>{{end}}</ul>
+        </div>
+        <button class="tombol utama">Pindahkan jadwal</button>
+      </form>
+      <form method="post" action="/hapus" style="margin-top: 8px">
+        <input type="hidden" name="id" value="{{.ID}}">
+        <input type="hidden" name="minggu" value="{{tgl $awal}}">
+        <div class="dua">
+          <a class="tombol" href="/?minggu={{tgl $awal}}">Tutup</a>
+          <button class="tombol bahaya">Hapus sesi</button>
+        </div>
+      </form>
+    </section>
+    {{else}}
+    <div class="kartu redup">Klik sesi di kalender untuk memindah jadwal atau menghapusnya.</div>
     {{end}}
-  </section>
-</main>
+
+    <section class="kartu">
+      <h2>Tambah sesi les</h2>
+      {{if .Kelas}}
+      <form method="post" action="/sesi">
+        <input type="hidden" name="minggu" value="{{tgl .Awal}}">
+        <label>Kelas
+          <select name="kelas" required>
+            {{range .Kelas}}<option value="{{.ID}}">{{.Nama}} ({{.Tutor}}, {{.Ruang}})</option>{{end}}
+          </select>
+        </label>
+        <div class="dua">
+          <label>Tanggal <input type="date" name="tanggal" value="{{tgl .Awal}}" required></label>
+          <label>Jam mulai <input type="time" name="jam" value="15:00" required></label>
+          <label>Durasi (menit) <input type="number" name="durasi" value="90" min="15" max="720" step="5" required></label>
+          <label>Ulangi (minggu) <input type="number" name="ulang" value="1" min="1" max="52" required></label>
+        </div>
+        <button class="tombol utama">Tambah sesi</button>
+      </form>
+      {{else}}<div class="redup">Buat kelas dulu di bawah.</div>{{end}}
+    </section>
+
+    <section class="kartu">
+      <h2>Kelas</h2>
+      {{if .Kelas}}
+      <ul class="daftar">
+        {{range .Kelas}}<li><span class="titik w{{mod6 .ID}}"></span><span><b>{{.Nama}}</b> <span class="redup">· {{.Tutor}} · {{.Ruang}}</span></span></li>{{end}}
+      </ul>
+      {{end}}
+      <form method="post" action="/kelas" style="margin-top: 12px">
+        <input type="hidden" name="minggu" value="{{tgl .Awal}}">
+        <label>Nama kelas <input name="nama" placeholder="Matematika SMP A" required></label>
+        <div class="dua">
+          <label>Tutor <input name="tutor" placeholder="Bu Sari" required></label>
+          <label>Ruang <input name="ruang" placeholder="Ruang 1" required></label>
+        </div>
+        <button class="tombol">Simpan kelas</button>
+      </form>
+    </section>
+  </aside>
+</div>
 </body>
 </html>

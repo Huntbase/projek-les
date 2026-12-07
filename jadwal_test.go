@@ -170,3 +170,33 @@ func TestSenin(t *testing.T) {
 		}
 	}
 }
+
+func TestSusunMinggu(t *testing.T) {
+	k1, k2 := Kelas{ID: 1}, Kelas{ID: 2}
+	sesi := []Sesi{
+		{ID: 1, Kelas: k1, Mulai: jamUji("2026-12-08 15:00"), Selesai: jamUji("2026-12-08 16:30")},
+		{ID: 2, Kelas: k2, Mulai: jamUji("2026-12-08 16:00"), Selesai: jamUji("2026-12-08 17:00")}, // bersamaan dengan sesi 1
+		{ID: 3, Kelas: k1, Mulai: jamUji("2026-12-08 16:30"), Selesai: jamUji("2026-12-08 17:30")}, // lajur 1 sudah kosong lagi
+		{ID: 4, Kelas: k2, Mulai: jamUji("2026-12-10 06:30"), Selesai: jamUji("2026-12-10 07:30")}, // sebelum jam 07:00
+	}
+	minggu, jamAwal, jamAkhir := susunMinggu(jamUji("2026-12-07 00:00"), sesi, jamUji("2026-12-08 09:00"))
+	if jamAwal != 6 || jamAkhir != 21 {
+		t.Fatalf("rentang jam seharusnya 6–21, dapat %d–%d", jamAwal, jamAkhir)
+	}
+	if !minggu[1].HariIni || minggu[0].HariIni {
+		t.Fatal("Selasa 8 Des seharusnya ditandai hari ini")
+	}
+	sel := minggu[1].Blok
+	if len(sel) != 3 || len(minggu[3].Blok) != 1 {
+		t.Fatalf("sesi masuk ke hari yang salah: Selasa %d, Kamis %d", len(sel), len(minggu[3].Blok))
+	}
+	if sel[0].Atas != 9*60 || sel[0].Tinggi != 90 {
+		t.Fatalf("posisi sesi 15:00–16:30 salah: atas %d tinggi %d", sel[0].Atas, sel[0].Tinggi)
+	}
+	if sel[0].Kiri != 0 || sel[1].Kiri != 50 || sel[2].Kiri != 0 || sel[0].Lebar != 50 {
+		t.Fatalf("sesi bersamaan seharusnya berdampingan: kiri %v %v %v, lebar %v", sel[0].Kiri, sel[1].Kiri, sel[2].Kiri, sel[0].Lebar)
+	}
+	if b := minggu[3].Blok[0]; b.Atas != 30 || b.Lebar != 100 {
+		t.Fatalf("sesi 06:30 seharusnya di atas 30px dan selebar kolom: %+v", b)
+	}
+}
