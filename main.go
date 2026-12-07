@@ -138,23 +138,24 @@ func rentang(lihat string, d time.Time) (awal time.Time, n int, lalu, depan time
 		return awal, int(akhir.Sub(awal).Hours()/24 + 0.5), p.AddDate(0, -1, 0), p.AddDate(0, 1, 0)
 	}
 	awal = senin(d)
-	return awal, 7, awal.AddDate(0, 0, -7), awal.AddDate(0, 0, 7)
+	return awal, 7, d.AddDate(0, 0, -7), d.AddDate(0, 0, 7)
 }
 
 type hariKecil struct {
-	Tanggal                       time.Time
-	Luar, HariIni, Dipilih, Libur bool
+	Tanggal                              time.Time
+	Luar, HariIni, Dipilih, Fokus, Libur bool
 }
 
-// bulanKecil menyusun kalender satu bulan (Senin dulu); hari dalam [dari, sampai) ditandai sedang dilihat.
-func bulanKecil(bulan, dari, sampai, kini time.Time, libur map[string]bool) [][]hariKecil {
+// bulanKecil menyusun kalender satu bulan (Senin dulu), selalu 6 baris seperti kalender pada umumnya.
+// Hari dalam [dari, sampai) disorot sebagai yang sedang dilihat; fokus = tanggal yang sedang dipilih.
+func bulanKecil(bulan, dari, sampai, fokus, kini time.Time, libur map[string]bool) [][]hariKecil {
 	pertama := time.Date(bulan.Year(), bulan.Month(), 1, 0, 0, 0, 0, time.Local)
 	var baris [][]hariKecil
-	for m := senin(pertama); m.Month() == bulan.Month() || m.Before(pertama); m = m.AddDate(0, 0, 7) {
+	for m := senin(pertama); len(baris) < 6; m = m.AddDate(0, 0, 7) {
 		var b []hariKecil
 		for i := 0; i < 7; i++ {
 			t := m.AddDate(0, 0, i)
-			b = append(b, hariKecil{t, t.Month() != bulan.Month(), t.Equal(kini), !t.Before(dari) && t.Before(sampai), libur[t.Format(fTgl)]})
+			b = append(b, hariKecil{t, t.Month() != bulan.Month(), t.Equal(kini), !t.Before(dari) && t.Before(sampai), t.Equal(fokus), libur[t.Format(fTgl)]})
 		}
 		baris = append(baris, b)
 	}
@@ -296,13 +297,14 @@ func main() {
 		for _, l := range liburTampil {
 			semua[int(l.Tanggal.Sub(awal).Hours()/24+0.5)].Libur = l.Nama
 		}
-		// Kalender bulan kecil: bulan tanggal yang dilihat; untuk tampilan minggu, bulan hari Kamisnya (bagian terbesar minggu itu).
-		tengah := d
-		if lihat == lMinggu {
-			tengah = awal.AddDate(0, 0, 3)
+		pertama := time.Date(d.Year(), d.Month(), 1, 0, 0, 0, 0, time.Local) // bulan tanggal yang dilihat
+		// Kalender bulan kecil: bulan tanggal yang dilihat. Panah ‹ › kalender kecil hanya mengganti bulannya
+		// (parameter "kecil"), tampilan besar tetap.
+		kecil := pertama
+		if k, err := time.ParseInLocation("2006-01", r.FormValue("kecil"), time.Local); err == nil {
+			kecil = k
 		}
-		pertama := time.Date(tengah.Year(), tengah.Month(), 1, 0, 0, 0, 0, time.Local)
-		liburBulan, err := db.LiburAntara(senin(pertama), senin(pertama).AddDate(0, 0, 42))
+		liburBulan, err := db.LiburAntara(senin(kecil), senin(kecil).AddDate(0, 0, 42))
 		if err != nil {
 			http.Error(w, err.Error(), 500)
 			return
@@ -312,14 +314,14 @@ func main() {
 			merah[l.Tanggal.Format(fTgl)] = true
 		}
 		dari, sampai := awal, akhir // yang disorot di kalender kecil: 1 tanggal, 1 baris, atau 1 bulan
-		jangkar := awal             // tanggal yang dibawa formulir dan tautan agar kembali ke tampilan ini
 		judul := strconv.Itoa(awal.Day()) + " – " + strconv.Itoa(akhir.AddDate(0, 0, -1).Day()) + " " + namaBulan[akhir.AddDate(0, 0, -1).Month()] + " " + strconv.Itoa(akhir.AddDate(0, 0, -1).Year())
 		var baris [][]hari
 		switch lihat {
 		case lHari:
+			dari, sampai = d, d // cukup lingkaran tanggal yang dipilih
 			judul = tanggal(d)
 		case lBulan:
-			dari, sampai, jangkar = pertama, pertama.AddDate(0, 1, 0), pertama
+			dari, sampai = pertama, pertama.AddDate(0, 1, 0)
 			judul = namaBulanPanjang[d.Month()] + " " + strconv.Itoa(d.Year())
 			for i := range semua {
 				semua[i].Luar = semua[i].Tanggal.Month() != d.Month()
@@ -339,11 +341,11 @@ func main() {
 			garisKini = m
 		}
 		data := map[string]any{
-			"Lihat": lihat, "Judul": judul, "Awal": jangkar, "Tanggal": d, "Lalu": lalu, "Depan": depan,
+			"Lihat": lihat, "Judul": judul, "Awal": d, "Tanggal": d, "Lalu": lalu, "Depan": depan, // Awal: tanggal yang dibawa formulir dan tautan agar kembali ke sini
 			"Hari": semua, "Baris": baris, "Jumlah": len(sesi), "Kini": kini,
 			"JamAwal": jamAwal, "Jams": jams, "GarisKini": garisKini,
-			"Bulan": bulanKecil(tengah, dari, sampai, kini, merah), "JudulBulan": namaBulanPanjang[tengah.Month()] + " " + strconv.Itoa(tengah.Year()),
-			"BulanLalu": pertama.AddDate(0, -1, 0), "BulanDepan": pertama.AddDate(0, 1, 0),
+			"Bulan": bulanKecil(kecil, dari, sampai, d, kini, merah), "JudulBulan": namaBulanPanjang[kecil.Month()] + " " + strconv.Itoa(kecil.Year()),
+			"BulanLalu": kecil.AddDate(0, -1, 0), "BulanDepan": kecil.AddDate(0, 1, 0),
 			"Kelas": kelas, "Rutin": rutin, "Libur": liburDepan, "UrutanHari": urutanHari, "HariKerja": HariKerja,
 			"Pesan": r.FormValue("pesan"), "OK": r.FormValue("ok") != "",
 		}

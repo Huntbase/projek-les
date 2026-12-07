@@ -279,7 +279,7 @@ func TestRentangTampilan(t *testing.T) {
 		lalu, depan string
 	}{
 		{lHari, "2026-12-09", 1, "2026-12-08", "2026-12-10"},
-		{lMinggu, "2026-12-07", 7, "2026-11-30", "2026-12-14"},
+		{lMinggu, "2026-12-07", 7, "2026-12-02", "2026-12-16"}, // tanggal yang dipilih ikut bergeser seminggu
 		// Desember 2026: 1 Des hari Selasa, 31 Des hari Kamis → Senin 30 Nov s.d. Minggu 3 Jan (5 minggu).
 		{lBulan, "2026-11-30", 35, "2026-11-01", "2027-01-01"},
 	}

@@ -99,10 +99,12 @@
   .bulan-kecil td.pilih { background: var(--utama-muda); }
   .bulan-kecil td.pilih:first-child, .bulan-kecil td:not(.pilih) + td.pilih { border-top-left-radius: 99px; border-bottom-left-radius: 99px; }
   .bulan-kecil td.pilih:last-child, .bulan-kecil td.pilih:not(:has(+ td.pilih)) { border-top-right-radius: 99px; border-bottom-right-radius: 99px; }
-  .bulan-kecil td.pilih a:not(.kini):not(.merah) { color: var(--utama-teks); font-weight: 600; }
+  .bulan-kecil td.pilih a:not(.kini):not(.merah):not(.fokus) { color: var(--utama-teks); font-weight: 600; }
   .bulan-kecil a.luar { color: #6e6973; }
   .bulan-kecil a.merah { color: #ff7b6e; font-weight: 600; }
-  .bulan-kecil a.kini { background: var(--utama); color: #fff; font-weight: 700; }
+  /* hari ini: lingkaran muda; tanggal yang dipilih: lingkaran penuh (seperti kalender pada umumnya) */
+  .bulan-kecil a.kini { background: #ffc9b5; color: #3b1206; font-weight: 700; }
+  .bulan-kecil a.fokus { background: var(--utama); color: #fff; font-weight: 700; }
 
   /* tombol pilihan tampilan Hari / Minggu / Bulan */
   .pilih-lihat { display: inline-flex; border: 1.5px solid var(--garis); border-radius: 14px; overflow: hidden; background: var(--kartu); }
@@ -334,13 +336,13 @@
     <section class="kartu bulan-kecil" aria-label="Pilih minggu dari kalender {{.JudulBulan}}">
       <div class="bk-kepala">
         <b>{{.JudulBulan}}</b>
-        <a class="tombol ikon kecil" href="/?minggu={{tgl .BulanLalu}}" aria-label="Bulan sebelumnya">&lsaquo;</a>
-        <a class="tombol ikon kecil" href="/?minggu={{tgl .BulanDepan}}" aria-label="Bulan berikutnya">&rsaquo;</a>
+        <a class="tombol ikon kecil" href="/?minggu={{tgl .Tanggal}}&amp;kecil={{.BulanLalu.Format "2006-01"}}" aria-label="Bulan sebelumnya di kalender kecil">&lsaquo;</a>
+        <a class="tombol ikon kecil" href="/?minggu={{tgl .Tanggal}}&amp;kecil={{.BulanDepan.Format "2006-01"}}" aria-label="Bulan berikutnya di kalender kecil">&rsaquo;</a>
       </div>
       <table>
         <thead><tr>{{range .UrutanHari}}<th scope="col" title="{{namaWD .}}">{{slice (namaWD .) 0 1}}</th>{{end}}</tr></thead>
         <tbody>
-          {{range .Bulan}}<tr>{{range .}}<td{{if .Dipilih}} class="pilih"{{end}}><a class="{{if .Luar}}luar {{end}}{{if .HariIni}}kini {{end}}{{if .Libur}}merah{{end}}" href="/?minggu={{tgl .Tanggal}}" aria-label="{{tanggal .Tanggal}}">{{.Tanggal.Day}}</a></td>{{end}}</tr>
+          {{range .Bulan}}<tr>{{range .}}<td{{if .Dipilih}} class="pilih"{{end}}><a class="{{if .Luar}}luar {{end}}{{if .HariIni}}kini {{end}}{{if .Libur}}merah {{end}}{{if .Fokus}}fokus{{end}}" href="/?minggu={{tgl .Tanggal}}" aria-label="{{tanggal .Tanggal}}"{{if .Fokus}} aria-current="date"{{end}}>{{.Tanggal.Day}}</a></td>{{end}}</tr>
           {{end}}
         </tbody>
       </table>

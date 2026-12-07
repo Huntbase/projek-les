@@ -35,8 +35,9 @@ Dipakai oleh admin saja, berjalan di komputer sendiri dan dibuka lewat browser.
     melebar bila ada les di luar jam itu), kartu les setinggi durasinya, les yang jamnya bertumpuk ditaruh berdampingan,
     garis merah penanda jam sekarang, dan hari libur di baris atas. Panel pindah jadwal muncul di tengah layar.
   - Layar 1000px ke atas: **sidebar kiri** berisi kalender bulan kecil dan semua formulir. Sidebar tetap terlihat saat
-    kalender digulir dan bisa digulir sendiri. Klik tanggal mana pun di kalender kecil untuk loncat ke minggunya
-    (tanggal merah berwarna merah).
+    kalender digulir dan bisa digulir sendiri. Kalender kecil selalu 6 baris; hari ini berupa lingkaran muda dan tanggal
+    yang dipilih lingkaran penuh. Klik tanggal mana pun untuk membukanya; panah ‹ › hanya mengganti bulan kalender kecil
+    tanpa mengubah tampilan besar (tanggal merah berwarna merah).
 
 ## Database: SQLite
 
