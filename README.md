@@ -25,6 +25,9 @@ Dipakai oleh admin saja, berjalan di komputer sendiri dan dibuka lewat browser.
   "Libur · nama hari raya". Sesi satuan yang sengaja dibuat di hari libur tetap disimpan.
   Admin bisa menambah libur sendiri (misal libur semester) atau menghapus libur; bila libur dihapus dan les yang
   kembali ternyata bentrok, kartunya ditandai **"Bentrok · pindahkan"** agar dipindah.
+- **Pilihan tampilan Hari / Minggu / Bulan** (tombol di kanan atas), seperti aplikasi kalender. Pilihan terakhir diingat.
+  Tampilan bulan menampilkan sampai 3 les per tanggal ("+N lagi" bila lebih); klik tanggalnya untuk membuka tampilan hari.
+  Di HP tampilan bulan cukup menunjukkan jumlah les per tanggal.
 - **Tampilan menyesuaikan lebar layar** (warna per kelas, hari ini ditandai):
   - HP (di bawah 760px): deretan hari di atas, daftar les per hari, panel pindah jadwal muncul dari bawah layar.
   - Tablet (760–899px): satu baris per hari dengan kartu berjajar; panel pindah jadwal muncul dari bawah.

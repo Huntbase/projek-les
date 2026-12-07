@@ -33,6 +33,7 @@ var tmpl = template.Must(template.New("halaman").Funcs(template.FuncMap{
 	"bulan":   func(t time.Time) string { return namaBulan[t.Month()] + " " + strconv.Itoa(t.Year()) },
 	"warna":   func(k Kelas) int64 { return k.ID % 6 },
 	"menit":   func(s Sesi) int { return int(s.Selesai.Sub(s.Mulai).Minutes()) },
+	"kurang":  func(a, b int) int { return a - b },
 	// dari: menit sejak jam pertama grid, untuk letak kartu
 	"dari":     func(t time.Time, jamAwal int) int { return (t.Hour()-jamAwal)*60 + t.Minute() },
 	"polaHari": polaHari,
@@ -64,6 +65,7 @@ type hari struct {
 	Tanggal time.Time
 	HariIni bool
 	Libur   string // nama hari libur, kosong bila bukan
+	Luar    bool   // tampilan bulan: tanggal dari bulan sebelum/sesudahnya
 	Sesi    []kartu
 }
 
@@ -116,20 +118,43 @@ func rentangJam(sesi []Sesi) (awal, akhir int) {
 	return
 }
 
+// Pilihan tampilan kalender, seperti tombol Hari/Minggu/Bulan di aplikasi kalender.
+const (
+	lHari   = "hari"
+	lMinggu = "minggu"
+	lBulan  = "bulan"
+)
+
+// rentang: hari pertama dan jumlah hari yang tampil untuk tanggal d, juga tanggal tujuan tombol ← dan →.
+// Tampilan bulan memakai minggu utuh (Senin–Minggu) dari minggu tanggal 1 sampai minggu tanggal terakhir.
+func rentang(lihat string, d time.Time) (awal time.Time, n int, lalu, depan time.Time) {
+	switch lihat {
+	case lHari:
+		return d, 1, d.AddDate(0, 0, -1), d.AddDate(0, 0, 1)
+	case lBulan:
+		p := time.Date(d.Year(), d.Month(), 1, 0, 0, 0, 0, time.Local)
+		awal = senin(p)
+		akhir := senin(p.AddDate(0, 1, -1)).AddDate(0, 0, 7)
+		return awal, int(akhir.Sub(awal).Hours()/24 + 0.5), p.AddDate(0, -1, 0), p.AddDate(0, 1, 0)
+	}
+	awal = senin(d)
+	return awal, 7, awal.AddDate(0, 0, -7), awal.AddDate(0, 0, 7)
+}
+
 type hariKecil struct {
 	Tanggal                       time.Time
 	Luar, HariIni, Dipilih, Libur bool
 }
 
-// bulanKecil menyusun kalender satu bulan (Senin dulu) untuk loncat ke minggu mana pun.
-func bulanKecil(bulan, awal, kini time.Time, libur map[string]bool) [][]hariKecil {
+// bulanKecil menyusun kalender satu bulan (Senin dulu); hari dalam [dari, sampai) ditandai sedang dilihat.
+func bulanKecil(bulan, dari, sampai, kini time.Time, libur map[string]bool) [][]hariKecil {
 	pertama := time.Date(bulan.Year(), bulan.Month(), 1, 0, 0, 0, 0, time.Local)
 	var baris [][]hariKecil
 	for m := senin(pertama); m.Month() == bulan.Month() || m.Before(pertama); m = m.AddDate(0, 0, 7) {
 		var b []hariKecil
 		for i := 0; i < 7; i++ {
 			t := m.AddDate(0, 0, i)
-			b = append(b, hariKecil{t, t.Month() != bulan.Month(), t.Equal(kini), senin(t).Equal(awal), libur[t.Format(fTgl)]})
+			b = append(b, hariKecil{t, t.Month() != bulan.Month(), t.Equal(kini), !t.Before(dari) && t.Before(sampai), libur[t.Format(fTgl)]})
 		}
 		baris = append(baris, b)
 	}
@@ -158,10 +183,9 @@ func polaHari(mask int) string {
 	return strings.Join(nama, ", ")
 }
 
-// susunMinggu membagi sesi (sudah urut waktu) ke tujuh hari mulai dari awal.
-func susunMinggu(awal time.Time, sesi []Sesi, kini time.Time) []hari {
-	const fTgl = "2006-01-02"
-	minggu := make([]hari, 7)
+// susunHari membagi sesi (sudah urut waktu) ke n hari mulai dari awal.
+func susunHari(awal time.Time, n int, sesi []Sesi, kini time.Time) []hari {
+	minggu := make([]hari, n)
 	for i := range minggu {
 		t := awal.AddDate(0, 0, i)
 		minggu[i] = hari{Tanggal: t, HariIni: t.Format(fTgl) == kini.Format(fTgl)}
@@ -197,7 +221,7 @@ func main() {
 	defer db.Close()
 
 	kembali := func(w http.ResponseWriter, r *http.Request, minggu time.Time, err error) {
-		q := url.Values{"minggu": {senin(minggu).Format("2006-01-02")}}
+		q := url.Values{"minggu": {minggu.Format(fTgl)}} // tanggal yang dilihat; minggu/bulannya dihitung saat tampil
 		if err != nil && r.URL.Path == "/pindah" {
 			// panel pindah tetap terbuka di tanggal yang dicoba, agar pesan bentrok dan jam kosongnya terlihat
 			q.Set("sesi", r.FormValue("id"))
@@ -224,14 +248,26 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		awal := senin(tglForm(r, "minggu", time.Now()))
 		kini := hariSaja(time.Now())
-		// Sesi jadwal rutin dibuat bergulir: selalu ada sampai setahun ke depan (atau sampai minggu yang dilihat).
-		if err := db.Lengkapi(maxWaktu(kini.AddDate(0, 0, cakrawala), awal.AddDate(0, 0, 6))); err != nil {
+		d := hariSaja(tglForm(r, "minggu", kini)) // tanggal yang sedang dilihat
+		// Pilihan tampilan diingat lewat cookie, jadi formulir dan tautan lain cukup membawa tanggal.
+		lihat := r.FormValue("lihat")
+		if lihat == lHari || lihat == lMinggu || lihat == lBulan {
+			http.SetCookie(w, &http.Cookie{Name: "lihat", Value: lihat, Path: "/", MaxAge: 365 * 24 * 3600, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+		} else if c, err := r.Cookie("lihat"); err == nil {
+			lihat = c.Value
+		}
+		if lihat != lHari && lihat != lBulan {
+			lihat = lMinggu
+		}
+		awal, n, lalu, depan := rentang(lihat, d)
+		akhir := awal.AddDate(0, 0, n)
+		// Sesi jadwal rutin dibuat bergulir: selalu ada sampai setahun ke depan (atau sampai tanggal yang dilihat).
+		if err := db.Lengkapi(maxWaktu(kini.AddDate(0, 0, cakrawala), akhir)); err != nil {
 			http.Error(w, err.Error(), 500)
 			return
 		}
-		sesi, err := db.SesiAntara(awal, awal.AddDate(0, 0, 7))
+		sesi, err := db.SesiAntara(awal, akhir)
 		if err != nil {
 			http.Error(w, err.Error(), 500)
 			return
@@ -246,7 +282,7 @@ func main() {
 			http.Error(w, err.Error(), 500)
 			return
 		}
-		liburMinggu, err := db.LiburAntara(awal, awal.AddDate(0, 0, 7))
+		liburTampil, err := db.LiburAntara(awal, akhir)
 		if err != nil {
 			http.Error(w, err.Error(), 500)
 			return
@@ -256,12 +292,15 @@ func main() {
 			http.Error(w, err.Error(), 500)
 			return
 		}
-		minggu := susunMinggu(awal, sesi, time.Now())
-		for _, l := range liburMinggu {
-			minggu[int(l.Tanggal.Sub(awal).Hours()/24+0.5)].Libur = l.Nama
+		semua := susunHari(awal, n, sesi, time.Now())
+		for _, l := range liburTampil {
+			semua[int(l.Tanggal.Sub(awal).Hours()/24+0.5)].Libur = l.Nama
 		}
-		// Kalender bulan kecil: bulan dari hari Kamis minggu ini (bagian terbesar minggu itu).
-		tengah := awal.AddDate(0, 0, 3)
+		// Kalender bulan kecil: bulan tanggal yang dilihat; untuk tampilan minggu, bulan hari Kamisnya (bagian terbesar minggu itu).
+		tengah := d
+		if lihat == lMinggu {
+			tengah = awal.AddDate(0, 0, 3)
+		}
 		pertama := time.Date(tengah.Year(), tengah.Month(), 1, 0, 0, 0, 0, time.Local)
 		liburBulan, err := db.LiburAntara(senin(pertama), senin(pertama).AddDate(0, 0, 42))
 		if err != nil {
@@ -271,6 +310,23 @@ func main() {
 		merah := map[string]bool{}
 		for _, l := range liburBulan {
 			merah[l.Tanggal.Format(fTgl)] = true
+		}
+		dari, sampai := awal, akhir // yang ditandai di kalender kecil; tampilan bulan tidak perlu ditandai
+		jangkar := awal             // tanggal yang dibawa formulir dan tautan agar kembali ke tampilan ini
+		judul := strconv.Itoa(awal.Day()) + " – " + strconv.Itoa(akhir.AddDate(0, 0, -1).Day()) + " " + namaBulan[akhir.AddDate(0, 0, -1).Month()] + " " + strconv.Itoa(akhir.AddDate(0, 0, -1).Year())
+		var baris [][]hari
+		switch lihat {
+		case lHari:
+			judul = tanggal(d)
+		case lBulan:
+			dari, sampai, jangkar = d, d, pertama
+			judul = namaBulanPanjang[d.Month()] + " " + strconv.Itoa(d.Year())
+			for i := range semua {
+				semua[i].Luar = semua[i].Tanggal.Month() != d.Month()
+			}
+			for i := 0; i < n; i += 7 {
+				baris = append(baris, semua[i:i+7])
+			}
 		}
 		jamAwal, jamAkhir := rentangJam(sesi)
 		var jams []int
@@ -283,10 +339,10 @@ func main() {
 			garisKini = m
 		}
 		data := map[string]any{
-			"Awal": awal, "Akhir": awal.AddDate(0, 0, 6), "Lalu": awal.AddDate(0, 0, -7), "Depan": awal.AddDate(0, 0, 7),
-			"Hari": minggu, "Jumlah": len(sesi), "Kini": kini,
+			"Lihat": lihat, "Judul": judul, "Awal": jangkar, "Tanggal": d, "Lalu": lalu, "Depan": depan,
+			"Hari": semua, "Baris": baris, "Jumlah": len(sesi), "Kini": kini,
 			"JamAwal": jamAwal, "Jams": jams, "GarisKini": garisKini,
-			"Bulan": bulanKecil(tengah, awal, kini, merah), "JudulBulan": namaBulanPanjang[tengah.Month()] + " " + strconv.Itoa(tengah.Year()),
+			"Bulan": bulanKecil(tengah, dari, sampai, kini, merah), "JudulBulan": namaBulanPanjang[tengah.Month()] + " " + strconv.Itoa(tengah.Year()),
 			"BulanLalu": pertama.AddDate(0, -1, 0), "BulanDepan": pertama.AddDate(0, 1, 0),
 			"Kelas": kelas, "Rutin": rutin, "Libur": liburDepan, "UrutanHari": urutanHari, "HariKerja": HariKerja,
 			"Pesan": r.FormValue("pesan"), "OK": r.FormValue("ok") != "",

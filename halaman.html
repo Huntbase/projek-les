@@ -101,6 +101,47 @@
   .bulan-kecil a.luar { color: #6e6973; }
   .bulan-kecil a.merah { color: #ff7b6e; font-weight: 600; }
   .bulan-kecil a.kini { background: var(--utama); color: #fff; font-weight: 700; }
+  .bulan-kecil a.pilih:not(.kini) { box-shadow: inset 0 0 0 2px var(--utama); }
+
+  /* tombol pilihan tampilan Hari / Minggu / Bulan */
+  .pilih-lihat { display: inline-flex; border: 1.5px solid var(--garis); border-radius: 14px; overflow: hidden; background: var(--kartu); }
+  .pilih-lihat a { display: grid; place-items: center; min-height: 41px; padding: 0 14px; font-size: .92rem; color: var(--redup); }
+  .pilih-lihat a + a { border-left: 1.5px solid var(--garis); }
+  .pilih-lihat a:hover { background: #2a2b2f; color: var(--teks); }
+  .pilih-lihat a.aktif { background: var(--utama-muda); color: var(--utama-teks); font-weight: 600; }
+
+  /* tampilan bulan */
+  .bulan-besar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); background: var(--kartu); border-radius: 18px;
+    box-shadow: var(--bayang); overflow: clip; align-self: start; }
+  .bb-nama { padding: 8px 0 6px; text-align: center; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--redup);
+    border-bottom: 1px solid var(--garis); }
+  .bb-hari { display: flex; flex-direction: column; gap: 2px; min-width: 0; min-height: 74px; padding: 4px 3px 6px;
+    border-bottom: 1px solid var(--garis); border-left: 1px solid var(--garis); }
+  .bb-hari:nth-child(7n + 1) { border-left: 0; }
+  .bb-hari.luar { background: #18181b; }
+  .bb-hari.luar .bb-tgl { color: #6e6973; }
+  .bb-hari.libur { background: #221819; }
+  .bb-tgl { align-self: center; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font-size: .85rem;
+    font-weight: 600; font-variant-numeric: tabular-nums; }
+  .bb-tgl:hover { background: #2e2f33; }
+  .bb-hari.libur .bb-tgl { color: #ff7b6e; }
+  .bb-hari.kini .bb-tgl { background: var(--utama); color: #fff; }
+  .bb-libur { font-size: .7rem; color: #ffaaa0; background: #4a1e1b; border-radius: 6px; padding: 1px 6px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bb-les { display: none; font-size: .74rem; line-height: 1.35; padding: 1px 6px; border-radius: 6px; border-left: 3px solid; background: var(--kolom);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bb-les:hover { background: #2e2f33; }
+  .bb-les b { font-weight: 600; }
+  .bb-les.bentrok { border-left-style: dashed; background: #2a1c1a; }
+  .bb-lagi { display: none; font-size: .72rem; font-weight: 600; color: var(--redup); padding: 0 6px; }
+  .bb-lagi:hover { color: var(--teks); }
+  /* HP: cukup jumlah les per hari; ketuk untuk melihat harinya */
+  .bb-jumlah { align-self: center; font-size: .68rem; color: var(--utama-teks); background: var(--utama-muda); border-radius: 99px; padding: 0 6px; }
+  @media (min-width: 760px) {
+    .bb-hari { min-height: 118px; padding: 4px 5px 6px; }
+    .bb-les, .bb-lagi { display: block; }
+    .bb-jumlah { display: none; }
+  }
   .w0 { border-color: #818cf8; } .w1 { border-color: #4ade80; } .w2 { border-color: #fbbf24; }
   .w3 { border-color: #f472b6; } .w4 { border-color: #22d3ee; } .w5 { border-color: #c084fc; }
 
@@ -175,7 +216,7 @@
 
   /* ---------- 900px ke atas: grid jam seperti kalender (kolom hari, baris jam) ---------- */
   @media (min-width: 900px) {
-    .minggu { --jam: 52px; grid-template-columns: 56px repeat(7, minmax(0, 1fr)); gap: 0; background: var(--kartu);
+    .minggu { --jam: 52px; grid-template-columns: 56px repeat(var(--hari-n, 7), minmax(0, 1fr)); gap: 0; background: var(--kartu);
       border-radius: 20px; box-shadow: var(--bayang); overflow: clip; }
     .sumbu { display: block; }
     .hari, .hari.kini, .hari.libur { display: flex; flex-direction: column; align-items: stretch; padding: 0; border-radius: 0; background: none; box-shadow: none;
@@ -230,20 +271,43 @@
 <header>
   <div class="judul">
     <h1>Jadwal Les</h1>
-    <p>{{.Awal.Day}} – {{.Akhir.Day}} {{bulan .Akhir}} · {{.Jumlah}} les · klik kartu untuk pindah jadwal</p>
+    <p>{{.Judul}} · {{.Jumlah}} les · klik kartu untuk pindah jadwal</p>
   </div>
-  <a class="tombol ikon" href="/?minggu={{tgl .Lalu}}" aria-label="Minggu sebelumnya">&larr;</a>
-  <a class="tombol" href="/">Minggu ini</a>
-  <a class="tombol ikon" href="/?minggu={{tgl .Depan}}" aria-label="Minggu berikutnya">&rarr;</a>
+  <a class="tombol ikon" href="/?minggu={{tgl .Lalu}}" aria-label="Sebelumnya">&larr;</a>
+  <a class="tombol" href="/">Hari ini</a>
+  <a class="tombol ikon" href="/?minggu={{tgl .Depan}}" aria-label="Berikutnya">&rarr;</a>
+  <nav class="pilih-lihat" aria-label="Tampilan kalender">
+    <a href="/?lihat=hari&amp;minggu={{tgl .Tanggal}}"{{if eq .Lihat "hari"}} class="aktif" aria-current="page"{{end}}>Hari</a>
+    <a href="/?lihat=minggu&amp;minggu={{tgl .Tanggal}}"{{if eq .Lihat "minggu"}} class="aktif" aria-current="page"{{end}}>Minggu</a>
+    <a href="/?lihat=bulan&amp;minggu={{tgl .Tanggal}}"{{if eq .Lihat "bulan"}} class="aktif" aria-current="page"{{end}}>Bulan</a>
+  </nav>
   <a class="tombol utama tambah" href="#rutin">+ Jadwal rutin</a>
 </header>
 
+{{if eq .Lihat "minggu"}}
 <nav class="strip" aria-label="Loncat ke hari">
   {{range .Hari}}<a class="{{if .HariIni}}kini{{end}}{{if .Libur}} merah{{end}}" href="#h-{{tgl .Tanggal}}">{{singkat .Tanggal}}<b>{{.Tanggal.Day}}</b><i class="{{if .Sesi}}ada{{end}}"></i></a>{{end}}
 </nav>
+{{end}}
 
 <div class="tata">
-  <main class="minggu" style="--jam-n: {{len .Jams}}">
+  {{if eq .Lihat "bulan"}}
+  <main class="bulan-besar">
+    {{range .UrutanHari}}<div class="bb-nama" aria-hidden="true">{{namaWD .}}</div>{{end}}
+    {{range .Baris}}{{range .}}
+    <section class="bb-hari{{if .Luar}} luar{{end}}{{if .HariIni}} kini{{end}}{{if .Libur}} libur{{end}}" aria-label="{{tanggal .Tanggal}}">
+      <a class="bb-tgl" href="/?lihat=hari&amp;minggu={{tgl .Tanggal}}" aria-label="Lihat {{tanggal .Tanggal}}">{{.Tanggal.Day}}</a>
+      {{if .Libur}}<div class="bb-libur" title="{{.Libur}}">{{.Libur}}</div>{{end}}
+      {{range $i, $s := .Sesi}}{{if lt $i 3}}
+      <a class="bb-les w{{warna $s.Kelas}}{{if eq $s.Status "bentrok"}} bentrok{{end}}" href="/?minggu={{tgl $awal}}&amp;sesi={{$s.ID}}#panel" title="{{jam $s.Mulai}}–{{jam $s.Selesai}} {{$s.Kelas.Nama}} · {{$s.Kelas.Tutor}} · {{$s.Kelas.Ruang}}"><b>{{jam $s.Mulai}}</b> {{$s.Kelas.Nama}}</a>
+      {{end}}{{end}}
+      {{if gt (len .Sesi) 3}}<a class="bb-lagi" href="/?lihat=hari&amp;minggu={{tgl .Tanggal}}">+{{kurang (len .Sesi) 3}} lagi</a>{{end}}
+      {{with .Sesi}}<a class="bb-jumlah" href="/?lihat=hari&amp;minggu={{tgl (index . 0).Mulai}}">{{len .}} les</a>{{end}}
+    </section>
+    {{end}}{{end}}
+  </main>
+  {{else}}
+  <main class="minggu{{if eq .Lihat "hari"}} satu-hari{{end}}" style="--jam-n: {{len .Jams}}; --hari-n: {{len .Hari}}">
     <div class="sumbu" aria-hidden="true"><div class="sumbu-kepala"></div><div class="sumbu-seharian"></div>{{range .Jams}}<div><span>{{printf "%02d:00" .}}</span></div>{{end}}</div>
     {{range .Hari}}
     <section class="hari{{if .HariIni}} kini{{end}}{{if .Libur}} libur{{end}}" id="h-{{tgl .Tanggal}}" aria-label="{{tanggal .Tanggal}}">
@@ -263,6 +327,7 @@
     </section>
     {{end}}
   </main>
+  {{end}}
 
   <aside>
     <section class="kartu bulan-kecil" aria-label="Pilih minggu dari kalender {{.JudulBulan}}">
@@ -274,7 +339,7 @@
       <table>
         <thead><tr>{{range .UrutanHari}}<th scope="col" title="{{namaWD .}}">{{slice (namaWD .) 0 1}}</th>{{end}}</tr></thead>
         <tbody>
-          {{range .Bulan}}<tr{{if (index . 0).Dipilih}} class="dipilih"{{end}}>{{range .}}<td><a class="{{if .Luar}}luar {{end}}{{if .HariIni}}kini {{end}}{{if .Libur}}merah{{end}}" href="/?minggu={{tgl .Tanggal}}" aria-label="{{tanggal .Tanggal}}">{{.Tanggal.Day}}</a></td>{{end}}</tr>
+          {{range .Bulan}}<tr{{if and (index . 0).Dipilih (index . 6).Dipilih}} class="dipilih"{{end}}>{{range .}}<td><a class="{{if .Luar}}luar {{end}}{{if .HariIni}}kini {{end}}{{if .Libur}}merah {{end}}{{if .Dipilih}}pilih{{end}}" href="/?minggu={{tgl .Tanggal}}" aria-label="{{tanggal .Tanggal}}">{{.Tanggal.Day}}</a></td>{{end}}</tr>
           {{end}}
         </tbody>
       </table>

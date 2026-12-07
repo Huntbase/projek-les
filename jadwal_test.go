@@ -177,7 +177,7 @@ func TestSusunMinggu(t *testing.T) {
 		{ID: 2, Mulai: jamUji("2026-12-08 16:00"), Selesai: jamUji("2026-12-08 17:00")},
 		{ID: 3, Mulai: jamUji("2026-12-13 23:00"), Selesai: jamUji("2026-12-13 23:30")},
 	}
-	minggu := susunMinggu(jamUji("2026-12-07 00:00"), sesi, jamUji("2026-12-08 09:00"))
+	minggu := susunHari(jamUji("2026-12-07 00:00"), 7, sesi, jamUji("2026-12-08 09:00"))
 	if len(minggu) != 7 || !minggu[1].HariIni || minggu[0].HariIni {
 		t.Fatal("seharusnya 7 hari dan Selasa 8 Des ditandai hari ini")
 	}
@@ -267,5 +267,30 @@ func TestBagiLajur(t *testing.T) {
 	}
 	if a, b := rentangJam([]Sesi{ks[0].Sesi, {Mulai: jamUji("2026-12-08 06:30"), Selesai: jamUji("2026-12-08 21:15")}}); a != 6 || b != 22 {
 		t.Errorf("rentang melebar %d–%d, seharusnya 6–22", a, b)
+	}
+}
+
+func TestRentangTampilan(t *testing.T) {
+	d := jamUji("2026-12-09 00:00") // Rabu
+	cek := []struct {
+		lihat       string
+		awal        string
+		n           int
+		lalu, depan string
+	}{
+		{lHari, "2026-12-09", 1, "2026-12-08", "2026-12-10"},
+		{lMinggu, "2026-12-07", 7, "2026-11-30", "2026-12-14"},
+		// Desember 2026: 1 Des hari Selasa, 31 Des hari Kamis → Senin 30 Nov s.d. Minggu 3 Jan (5 minggu).
+		{lBulan, "2026-11-30", 35, "2026-11-01", "2027-01-01"},
+	}
+	for _, c := range cek {
+		awal, n, lalu, depan := rentang(c.lihat, d)
+		if awal.Format(fTgl) != c.awal || n != c.n || lalu.Format(fTgl) != c.lalu || depan.Format(fTgl) != c.depan {
+			t.Errorf("%s: %s %d %s %s, seharusnya %s %d %s %s", c.lihat, awal.Format(fTgl), n, lalu.Format(fTgl), depan.Format(fTgl), c.awal, c.n, c.lalu, c.depan)
+		}
+	}
+	// Februari 2027 mulai Senin dan selesai Minggu: tepat 4 minggu.
+	if _, n, _, _ := rentang(lBulan, jamUji("2027-02-15 00:00")); n != 28 {
+		t.Errorf("Februari 2027 seharusnya 28 hari, dapat %d", n)
 	}
 }
