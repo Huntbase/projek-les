@@ -32,26 +32,58 @@ Tata letak dan cara pakainya mengikuti aplikasi kalender pada umumnya (Google Ca
 
 ## Cara menjalankan
 
-Butuh Go 1.22 atau lebih baru (cek dengan `go version`).
+Aplikasi ini berjalan di komputer sendiri (Windows, macOS, atau Linux) dan dibuka lewat browser.
+Tidak perlu internet, akun, atau database terpisah.
+
+### 1. Pasang yang dibutuhkan (sekali saja)
+
+- **Go 1.23 atau lebih baru**: unduh dari https://go.dev/dl/ lalu pasang seperti biasa.
+  Cek dengan membuka terminal (Windows: PowerShell) dan mengetik `go version`.
+- **Git** (opsional, untuk mengambil proyek): https://git-scm.com/downloads.
+  Tanpa Git, unduh ZIP dari halaman GitHub proyek ini (tombol **Code → Download ZIP**) lalu ekstrak.
+
+### 2. Ambil proyeknya
 
 ```powershell
-cd "E:\Web-Dasar\Projek Les"
+git clone https://github.com/Huntbase/projek-les.git
+cd projek-les
+```
+
+(Bila memakai ZIP: buka terminal di folder hasil ekstrak, mis. `cd Downloads\projek-les-main`.)
+
+### 3. Jalankan
+
+```powershell
 go run .
 ```
 
-Lalu buka **http://127.0.0.1:8080** di browser. Berhenti: tekan `Ctrl+C` di terminal.
+Pertama kali, Go mengunduh pustaka SQLite (butuh internet sekali saja, sekitar satu menit).
+Bila muncul tulisan `Jadwal Les berjalan di http://127.0.0.1:8080`, buka alamat itu di browser.
 
-Pertama kali jalan, berkas `jadwal.db` dibuat otomatis di folder ini. Pilihan tambahan:
+- Data tersimpan di berkas `jadwal.db` di folder proyek (dibuat otomatis).
+- Berhenti: tekan `Ctrl+C` di terminal. Data tetap tersimpan.
+- Menjalankan lagi besok: buka terminal di folder proyek, ketik `go run .` lagi.
+
+### Pilihan tambahan
+
+Ganti port atau letak berkas data:
 
 ```powershell
 go run . -alamat 127.0.0.1:9000 -db "D:\data\jadwal.db"
 ```
 
-Membuat satu berkas program `les.exe` (bisa dijalankan tanpa Go, cukup klik dua kali):
+Bila muncul pesan `address already in use` / `Only one usage of each socket address`, port 8080 sedang dipakai
+program lain: pakai `-alamat 127.0.0.1:9000` lalu buka http://127.0.0.1:9000.
+
+### Membuat program siap pakai (tanpa Go)
 
 ```powershell
 go build -o les.exe .
 ```
+
+Hasilnya satu berkas `les.exe` (di macOS/Linux: `go build -o les .` lalu jalankan `./les`). Berkas itu bisa disalin ke
+komputer lain dan dijalankan dengan klik dua kali, tanpa memasang Go. Data tersimpan di `jadwal.db` di folder tempat
+program dijalankan.
 
 ## Menjalankan uji
 
@@ -62,7 +94,7 @@ go test -v ./...
 `les_test.go` memeriksa: les rutin melewati libur, akhir pekan, dan tanggal yang dibatalkan (acara sekali di hari
 libur tetap ada), berlanjut ke tahun berikutnya dan berhenti pada tanggalnya, ubah/hapus "acara ini", "ini dan
 berikutnya" dan "semua acara", pembaruan database versi sebelumnya, les bertumpuk dibagi lajur, rentang dan judul tiap tampilan, tulisan pola hari ("Sen–Jum"),
-isian yang ditolak, libur yang dihapus tidak muncul lagi, formulir dari situs lain ditolak, dan ketiga tampilan terbuka.
+isian yang ditolak, libur yang dihapus tidak muncul lagi, formulir dari situs lain ditolak, dan keempat tampilan terbuka.
 
 ## Isi folder
 
