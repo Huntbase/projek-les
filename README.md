@@ -1,0 +1,79 @@
+# Jadwal Les
+
+Aplikasi sederhana untuk mengatur jadwal les kelas kelompok dan memindah jadwal (reschedule).
+Dipakai oleh admin saja, berjalan di komputer sendiri dan dibuka lewat browser.
+
+## Fitur versi pertama
+
+- **Kelas**: nama kelas, tutor, ruang (contoh: "Matematika SMP A", "Bu Sari", "Ruang 1").
+- **Sesi les**: tanggal, jam mulai, durasi; bisa langsung diulang tiap minggu (misal 12 kali = satu semester).
+- **Pindah jadwal**: pilih tanggal dan jam baru, durasi tetap sama. Jadwal awal tetap dicatat ("Dipindah dari jadwal awal …").
+- **Cek bentrok** otomatis saat menambah atau memindah sesi: ditolak bila **tutor yang sama** atau **ruang yang sama**
+  sudah dipakai di jam itu. Pesan menyebut kelas mana yang bentrok. Sesi yang hanya bersambung
+  (10:00–11:00 lalu 11:00–12:00) tidak dianggap bentrok. Penulisan huruf besar/kecil tidak berpengaruh ("bu sari" = "Bu Sari").
+- Bila menambah sesi berulang dan satu minggu saja bentrok, **tidak ada** sesi yang disimpan (tidak tersimpan setengah).
+- **Hapus sesi** yang salah input.
+- Tampilan per minggu (Senin–Minggu) dengan tombol minggu lalu / minggu depan.
+
+## Database: SQLite
+
+Rekomendasi: **SQLite**. Alasannya:
+
+- Satu tempat les, satu admin, semua di satu komputer: SQLite sudah lebih dari cukup (kuat sampai jutaan baris).
+- Tidak perlu memasang atau menjalankan server database. Seluruh data ada di **satu berkas** `les.db`.
+- Cadangan cukup dengan menyalin berkas `les.db` (saat aplikasi sedang mati) ke flashdisk atau Google Drive.
+- Gratis, tanpa akun, tanpa biaya.
+
+Kapan pindah ke **PostgreSQL**: bila nanti aplikasi harus online dan dipakai banyak orang sekaligus
+(tutor dan orang tua login dari HP), atau ada beberapa cabang. Karena kodenya memakai SQL biasa, pindahnya tidak berat.
+
+## Cara menjalankan
+
+Butuh Go 1.22 atau lebih baru (cek dengan `go version`).
+
+```powershell
+cd "E:\Web-Dasar\Projek Les"
+go run .
+```
+
+Lalu buka **http://127.0.0.1:8080** di browser. Berhenti: tekan `Ctrl+C` di terminal.
+
+Pertama kali jalan, berkas `les.db` dibuat otomatis di folder ini. Pilihan tambahan:
+
+```powershell
+go run . -alamat 127.0.0.1:9000 -db "D:\data\les.db"
+```
+
+Membuat satu berkas program `les.exe` (bisa dijalankan tanpa Go, cukup klik dua kali):
+
+```powershell
+go build -o les.exe .
+```
+
+## Menjalankan uji
+
+```powershell
+go test -v ./...
+```
+
+Uji ada di `jadwal_test.go` dan memeriksa: bentrok tutor, bentrok ruang, sesi bersambung boleh, sesi berulang
+"semua atau tidak sama sekali", pindah jadwal (ditolak bila bentrok dan data tidak berubah, durasi tetap,
+jadwal awal tercatat), isian tidak sah, dan perhitungan hari Senin.
+
+## Isi folder
+
+| Berkas | Isi |
+|---|---|
+| `jadwal.go` | Database (tabel `kelas` dan `sesi`), tambah/pindah/hapus sesi, dan **cek bentrok**. |
+| `main.go` | Server web: halaman dan formulir. |
+| `halaman.html` | Tampilan halaman (ikut tertanam di program saat di-build). |
+| `jadwal_test.go` | Uji logika jadwal dan bentrok. |
+| `les.db` | Data Anda (dibuat otomatis, jangan dihapus). |
+
+## Batasan yang perlu diketahui
+
+- **Tanpa login.** Aman karena server hanya bisa dibuka dari komputer ini (`127.0.0.1`). Jangan jalankan dengan
+  `-alamat 0.0.0.0:...` atau di-online-kan sebelum ditambah login.
+- Belum ada data siswa per kelas, jadi bentrok **siswa** (satu siswa ikut dua kelas di jam sama) belum dicek.
+- Data kelas belum bisa diubah atau dihapus setelah dibuat.
+- Waktu memakai zona waktu komputer.

@@ -1,0 +1,7 @@
+# Data pribadi tempat les, jangan diunggah
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+# Hasil build
+*.exe

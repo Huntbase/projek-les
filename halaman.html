@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jadwal Les</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #f6f7f9; color: #1d2330; }
+  main { max-width: 900px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 1.4rem; margin: 8px 0 16px; }
+  h2 { font-size: 1.05rem; margin: 0 0 8px; }
+  .kotak { background: #fff; border: 1px solid #dde1e7; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; }
+  .nav { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .pesan { background: #fdecec; border-color: #e5a3a3; white-space: pre-line; }
+  .ok { background: #e9f7ee; border-color: #9fd3b0; }
+  .sesi { border-top: 1px solid #eef0f3; padding: 8px 0; }
+  .sesi:first-of-type { border-top: 0; }
+  .kecil { color: #5b6475; font-size: .9rem; }
+  form.baris { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+  label { display: flex; flex-direction: column; font-size: .85rem; gap: 2px; }
+  input, select, button { font: inherit; padding: 6px 8px; border: 1px solid #c4cad4; border-radius: 6px; }
+  button { background: #2457c5; color: #fff; border-color: #2457c5; cursor: pointer; }
+  button.hapus { background: #fff; color: #b42318; border-color: #e5a3a3; }
+  details summary { cursor: pointer; color: #2457c5; font-size: .9rem; }
+  a { color: #2457c5; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Jadwal Les</h1>
+
+  {{if .Pesan}}<div class="kotak pesan" role="alert">{{.Pesan}}</div>{{end}}
+  {{if .OK}}<div class="kotak ok" role="status">Tersimpan.</div>{{end}}
+
+  <div class="kotak nav">
+    <a href="/?minggu={{tgl .Lalu}}">&larr; Minggu lalu</a>
+    <strong>Minggu {{tanggal .Awal}}</strong>
+    <a href="/?minggu={{tgl .Depan}}">Minggu depan &rarr;</a>
+  </div>
+
+  {{$awal := .Awal}}
+  {{range .Hari}}
+  <section class="kotak">
+    <h2>{{tanggal .Tanggal}}</h2>
+    {{range .Sesi}}
+    <div class="sesi">
+      <strong>{{jam .Mulai}}–{{jam .Selesai}}</strong> {{.Kelas.Nama}}
+      <span class="kecil">· Tutor {{.Kelas.Tutor}} · {{.Kelas.Ruang}}</span>
+      {{if .Asal}}<div class="kecil">Dipindah dari jadwal awal {{.Asal}}</div>{{end}}
+      <details>
+        <summary>Pindah jadwal / hapus</summary>
+        <form class="baris" method="post" action="/pindah">
+          <input type="hidden" name="id" value="{{.ID}}">
+          <input type="hidden" name="minggu" value="{{tgl $awal}}">
+          <label>Tanggal baru <input type="date" name="tanggal" value="{{tgl .Mulai}}" required></label>
+          <label>Jam mulai baru <input type="time" name="jam" value="{{jam .Mulai}}" required></label>
+          <button>Pindahkan</button>
+        </form>
+        <form method="post" action="/hapus" style="margin-top:6px">
+          <input type="hidden" name="id" value="{{.ID}}">
+          <input type="hidden" name="minggu" value="{{tgl $awal}}">
+          <button class="hapus">Hapus sesi ini</button>
+        </form>
+      </details>
+    </div>
+    {{else}}<div class="kecil">Tidak ada les.</div>{{end}}
+  </section>
+  {{end}}
+
+  <section class="kotak">
+    <h2>Tambah sesi les</h2>
+    {{if .Kelas}}
+    <form class="baris" method="post" action="/sesi">
+      <input type="hidden" name="minggu" value="{{tgl .Awal}}">
+      <label>Kelas
+        <select name="kelas" required>
+          {{range .Kelas}}<option value="{{.ID}}">{{.Nama}} ({{.Tutor}}, {{.Ruang}})</option>{{end}}
+        </select>
+      </label>
+      <label>Tanggal <input type="date" name="tanggal" value="{{tgl .Awal}}" required></label>
+      <label>Jam mulai <input type="time" name="jam" value="15:00" required></label>
+      <label>Durasi (menit) <input type="number" name="durasi" value="90" min="15" max="720" step="5" required></label>
+      <label>Ulangi tiap minggu (kali) <input type="number" name="ulang" value="1" min="1" max="52" required></label>
+      <button>Tambah</button>
+    </form>
+    {{else}}<div class="kecil">Buat kelas dulu di bawah.</div>{{end}}
+  </section>
+
+  <section class="kotak">
+    <h2>Tambah kelas</h2>
+    <form class="baris" method="post" action="/kelas">
+      <input type="hidden" name="minggu" value="{{tgl .Awal}}">
+      <label>Nama kelas <input name="nama" placeholder="Matematika SMP A" required></label>
+      <label>Tutor <input name="tutor" placeholder="Bu Sari" required></label>
+      <label>Ruang <input name="ruang" placeholder="Ruang 1" required></label>
+      <button>Simpan kelas</button>
+    </form>
+    {{if .Kelas}}
+    <ul class="kecil">{{range .Kelas}}<li>{{.Nama}} · Tutor {{.Tutor}} · {{.Ruang}}</li>{{end}}</ul>
+    {{end}}
+  </section>
+</main>
+</body>
+</html>
